@@ -68,7 +68,8 @@ export function AboutPage() {
               </h3>
               <p className="text-neutral-700">
                 Manage clan members with ease. Track joins, departures, and status changes. Assign
-                action codes after battles to guide roster decisions (Hold, Warn, Kick, Reserve).
+                action codes after battles to guide roster decisions (Hold, Warn, Kick, Left,
+                Reserve, Pass).
               </p>
             </div>
 

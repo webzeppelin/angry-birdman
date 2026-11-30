@@ -27,6 +27,7 @@ describe('BattleService with Master Battle Integration', () => {
         { actionCode: 'HOLD', displayName: 'Hold' },
         { actionCode: 'WARN', displayName: 'Warn' },
         { actionCode: 'KICK', displayName: 'Kick' },
+        { actionCode: 'LEFT', displayName: 'Left' },
         { actionCode: 'RESERVE', displayName: 'Reserve' },
         { actionCode: 'PASS', displayName: 'Pass' },
       ],
@@ -78,6 +79,45 @@ describe('BattleService with Master Battle Integration', () => {
   });
 
   describe('createBattle', () => {
+    it('retains a departed nonplayer in battle statistics and marks them as left', async () => {
+      await prisma.rosterMember.update({
+        where: { playerId: testPlayer2Id },
+        data: { kickedDate: new Date('2024-01-02') },
+      });
+
+      const result = await battleService.createBattle(testClanId, {
+        battleId: masterBattleId,
+        opponentRovioId: 888888,
+        opponentName: 'Test Opponent',
+        opponentCountry: 'Opponent Country',
+        score: 50000,
+        baselineFp: 2500,
+        opponentScore: 45000,
+        opponentFp: 2300,
+        playerStats: [
+          { playerId: testPlayer1Id, rank: 1, score: 50000, fp: 1000, actionCode: 'HOLD' },
+        ],
+        nonplayerStats: [{ playerId: testPlayer2Id, fp: 1500, reserve: false, actionCode: 'LEFT' }],
+      });
+
+      const member = await prisma.rosterMember.findUniqueOrThrow({
+        where: { playerId: testPlayer2Id },
+      });
+      expect(member.active).toBe(false);
+      expect(member.leftDate?.toISOString().slice(0, 10)).toBe(
+        new Date().toISOString().slice(0, 10)
+      );
+      expect(member.kickedDate).toBeNull();
+      expect(result.nonplayerStats).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ playerId: testPlayer2Id, fp: 1500, actionCode: 'LEFT' }),
+        ])
+      );
+      expect(result.fp).toBe(2500);
+      expect(result.nonplayingCount).toBe(1);
+      expect(result.nonplayingFpRatio).toBeCloseTo(60);
+    });
+
     it('should create battle using battleId from MasterBattle', async () => {
       const battleData: BattleEntry = {
         battleId: masterBattleId,

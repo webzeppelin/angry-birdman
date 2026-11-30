@@ -423,6 +423,11 @@ counting against the kicking policies of the clan. We expect that more actions
 may be added in the future, so we are going to use a lookup table consisting of
 action codes and action names.
 
+The **Left** action records a voluntary departure during the battle. The
+member's nonplayer statistics remain part of the battle, and the member is
+marked inactive with a left date when the battle is recorded, rather than being
+marked as kicked.
+
 When assigning actions for active non-players (excluding reserve non-players),
 the UI should also show participation context from the previous three battles to
 support policy decisions for warnings and kicks. If a non-player has never
@@ -441,6 +446,7 @@ consist of the following values:
 |      HOLD      | Hold            |
 |      WARN      | Warn            |
 |      KICK      | Kick            |
+|      LEFT      | Left            |
 |    RESERVE     | Move to Reserve |
 |      PASS      | Pass            |
 

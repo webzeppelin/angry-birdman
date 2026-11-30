@@ -16,6 +16,7 @@ export const ACTION_CODES = {
   HOLD: 'HOLD', // Keep player in clan, no action
   WARN: 'WARN', // Warn player about performance/participation
   KICK: 'KICK', // Remove player from clan
+  LEFT: 'LEFT', // Player left the clan
   RESERVE: 'RESERVE', // Move player to reserve status
   PASS: 'PASS', // Give player a pass for this battle
 } as const;
@@ -29,6 +30,7 @@ export const ACTION_DISPLAY_NAMES: Record<ActionCode, string> = {
   [ACTION_CODES.HOLD]: 'Hold',
   [ACTION_CODES.WARN]: 'Warn',
   [ACTION_CODES.KICK]: 'Kick',
+  [ACTION_CODES.LEFT]: 'Left',
   [ACTION_CODES.RESERVE]: 'Move to Reserve',
   [ACTION_CODES.PASS]: 'Pass',
 };

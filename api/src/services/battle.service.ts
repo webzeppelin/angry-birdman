@@ -500,9 +500,7 @@ export class BattleService {
     _battleId: string,
     data: BattleEntry
   ): Promise<void> {
-    // Process player action codes
-
-    for (const player of data.playerStats) {
+    for (const player of [...data.playerStats, ...data.nonplayerStats]) {
       if (player.actionCode === 'KICK') {
         await tx.rosterMember.update({
           where: { playerId: player.playerId },
@@ -511,29 +509,18 @@ export class BattleService {
             kickedDate: new Date(),
           },
         });
-      } else if (player.actionCode === 'RESERVE') {
+      } else if (player.actionCode === 'LEFT') {
         await tx.rosterMember.update({
           where: { playerId: player.playerId },
           data: {
-            reserved: true,
-          },
-        });
-      }
-    }
-
-    // Process nonplayer action codes
-    for (const nonplayer of data.nonplayerStats) {
-      if (nonplayer.actionCode === 'KICK') {
-        await tx.rosterMember.update({
-          where: { playerId: nonplayer.playerId },
-          data: {
             active: false,
-            kickedDate: new Date(),
+            leftDate: new Date(),
+            kickedDate: null,
           },
         });
-      } else if (nonplayer.actionCode === 'RESERVE') {
+      } else if (player.actionCode === 'RESERVE') {
         await tx.rosterMember.update({
-          where: { playerId: nonplayer.playerId },
+          where: { playerId: player.playerId },
           data: {
             reserved: true,
           },

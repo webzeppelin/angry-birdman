@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ACTION_CODES, BATTLE_RESULTS } from '../src/constants';
 import {
   actionCodeSchema,
+  validActionCodes,
   battleIdSchema,
   battleResultSchema,
   clanBattleCreateSchema,
@@ -25,6 +26,11 @@ import {
 
 describe('Primitive Schemas', () => {
   describe('actionCodeSchema', () => {
+    it('accepts a voluntary departure action in both action code schemas', () => {
+      expect(actionCodeSchema.parse('LEFT')).toBe('LEFT');
+      expect(validActionCodes.parse('LEFT')).toBe('LEFT');
+    });
+
     it('should validate correct action codes', () => {
       expect(actionCodeSchema.parse(ACTION_CODES.HOLD)).toBe('HOLD');
       expect(actionCodeSchema.parse(ACTION_CODES.WARN)).toBe('WARN');

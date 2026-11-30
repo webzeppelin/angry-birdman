@@ -437,8 +437,8 @@ export type ActionCodeRecord = z.infer<typeof actionCodeRecordSchema>;
 
 /**
  * Valid action codes enum
- * From specs: HOLD, WARN, KICK, RESERVE, PASS
+ * From specs: HOLD, WARN, KICK, LEFT, RESERVE, PASS
  */
-export const validActionCodes = z.enum(['HOLD', 'WARN', 'KICK', 'RESERVE', 'PASS']);
+export const validActionCodes = z.enum(['HOLD', 'WARN', 'KICK', 'LEFT', 'RESERVE', 'PASS']);
 
 export type ValidActionCode = z.infer<typeof validActionCodes>;

@@ -180,8 +180,8 @@ export default function BattleReview({
             Edit
           </button>
         </div>
-        <div className="grid grid-cols-5 gap-4 text-center">
-          {['HOLD', 'WARN', 'KICK', 'RESERVE', 'PASS'].map((code) => {
+        <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-3 lg:grid-cols-6">
+          {['HOLD', 'WARN', 'KICK', 'LEFT', 'RESERVE', 'PASS'].map((code) => {
             const playerCount = data.playerStats?.filter((p) => p.actionCode === code).length || 0;
             const nonplayerCount =
               data.nonplayerStats?.filter((np) => np.actionCode === code).length || 0;

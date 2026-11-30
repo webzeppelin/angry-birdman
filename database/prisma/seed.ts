@@ -2,7 +2,7 @@
  * Database Seed Script for Angry Birdman
  *
  * This script populates the database with sample data for development and testing:
- * - Action codes (HOLD, WARN, KICK, RESERVE, PASS)
+ * - Action codes (HOLD, WARN, KICK, LEFT, RESERVE, PASS)
  * - Sample clans with realistic data
  * - Test users with different roles
  * - Roster members for each clan
@@ -96,6 +96,7 @@ async function main() {
     { actionCode: 'HOLD', displayName: 'Hold' },
     { actionCode: 'WARN', displayName: 'Warn' },
     { actionCode: 'KICK', displayName: 'Kick' },
+    { actionCode: 'LEFT', displayName: 'Left' },
     { actionCode: 'RESERVE', displayName: 'Move to Reserve' },
     { actionCode: 'PASS', displayName: 'Pass' },
   ];

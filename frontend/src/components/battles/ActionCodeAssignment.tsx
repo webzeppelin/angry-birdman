@@ -31,6 +31,7 @@ const ACTION_CODES = [
   { code: 'HOLD', label: 'Hold', description: 'Keep on roster' },
   { code: 'WARN', label: 'Warn', description: 'Warning for performance' },
   { code: 'KICK', label: 'Kick', description: 'Remove from clan' },
+  { code: 'LEFT', label: 'Left', description: 'Left the clan during the battle' },
   { code: 'RESERVE', label: 'Reserve', description: 'Move to reserves' },
   { code: 'PASS', label: 'Pass', description: 'No action needed' },
 ];
