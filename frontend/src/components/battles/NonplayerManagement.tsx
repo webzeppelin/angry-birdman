@@ -5,7 +5,7 @@ import { apiClient } from '@/lib/api-client';
 
 import { AddPlayerForm } from '../roster/AddPlayerForm';
 
-import type { RosterMember, RosterResponse } from '../../types/battle';
+import type { BattleListResponse, RosterMember, RosterResponse } from '../../types/battle';
 import type { BattleEntry } from '@angrybirdman/common';
 
 /**
@@ -75,6 +75,30 @@ export default function NonplayerManagement({
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return
       return response.json();
     },
+  });
+
+  const { data: previousBattles, isError: previousBattleError } = useQuery<BattleListResponse>({
+    queryKey: ['previous-battle', clanId, data.battleId],
+    queryFn: async () => {
+      const battleId = data.battleId;
+      if (!battleId) throw new Error('Battle ID is required');
+      const startDate = new Date(
+        `${battleId.slice(0, 4)}-${battleId.slice(4, 6)}-${battleId.slice(6, 8)}T00:00:00.000Z`
+      );
+      const endDate = new Date(startDate.getTime() - 1).toISOString();
+      const params = new URLSearchParams({
+        endDate,
+        limit: '1',
+        sortBy: 'startDate',
+        sortOrder: 'desc',
+      });
+      const response = await fetch(`/api/clans/${clanId}/battles?${params}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to fetch previous battle');
+      return response.json() as Promise<BattleListResponse>;
+    },
+    enabled: !!data.battleId,
   });
 
   // Auto-populate non-players from roster
@@ -178,6 +202,12 @@ export default function NonplayerManagement({
   const totalNonplayerFp = nonplayers.reduce((sum, np) => sum + np.fp, 0);
   const reserveFp = nonplayers.filter((np) => np.reserve).reduce((sum, np) => sum + np.fp, 0);
   const regularNonplayerFp = totalNonplayerFp - reserveFp;
+  const previousBattle = previousBattles?.battles[0];
+  const previousFp = new Map(
+    [...(previousBattle?.playerStats ?? []), ...(previousBattle?.nonplayerStats ?? [])].map(
+      (stats) => [stats.playerId, stats.fp]
+    )
+  );
 
   return (
     <div className="space-y-6">
@@ -199,6 +229,15 @@ export default function NonplayerManagement({
         </div>
       </div>
 
+      {previousBattleError && (
+        <p
+          role="alert"
+          className="rounded-md border border-yellow-300 bg-yellow-50 p-3 text-yellow-800"
+        >
+          Could not load previous battle FP suggestions. You can still enter FP manually.
+        </p>
+      )}
+
       {/* Non-player Table */}
       {nonplayers.length > 0 ? (
         <div className="overflow-x-auto">
@@ -212,48 +251,61 @@ export default function NonplayerManagement({
               </tr>
             </thead>
             <tbody>
-              {nonplayers.map((np, index) => (
-                <tr key={index} className={np.reserve ? 'bg-orange-50' : 'bg-white'}>
-                  <td className="border px-4 py-2">
-                    <span className="font-medium">{np.name}</span>
-                  </td>
-                  <td className="border px-4 py-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={np.fp === 0 ? '' : np.fp}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        const parsed = value === '' ? 0 : parseInt(value, 10);
-                        if (!isNaN(parsed) && parsed >= 0) {
-                          updateNonplayer(index, 'fp', parsed);
-                        }
-                      }}
-                      placeholder="FP"
-                      className="w-24 rounded border border-gray-300 px-2 py-1"
-                    />
-                  </td>
-                  <td className="border px-4 py-2 text-center">
-                    <input
-                      type="checkbox"
-                      checked={np.reserve}
-                      onChange={(e) => updateNonplayer(index, 'reserve', e.target.checked)}
-                      className="h-5 w-5"
-                    />
-                  </td>
-                  <td className="border px-4 py-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleMarkAsLeft(np.playerId, np.name);
-                      }}
-                      className="rounded bg-red-500 px-3 py-1 text-white hover:bg-red-600"
-                    >
-                      Mark as Left
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {nonplayers.map((np, index) => {
+                const suggestedFp = previousFp.get(np.playerId);
+                return (
+                  <tr key={index} className={np.reserve ? 'bg-orange-50' : 'bg-white'}>
+                    <td className="border px-4 py-2">
+                      <span className="font-medium">{np.name}</span>
+                    </td>
+                    <td className="border px-4 py-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={np.fp === 0 ? '' : np.fp}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          const parsed = value === '' ? 0 : parseInt(value, 10);
+                          if (!isNaN(parsed) && parsed >= 0) {
+                            updateNonplayer(index, 'fp', parsed);
+                          }
+                        }}
+                        placeholder="FP"
+                        className="w-24 rounded border border-gray-300 px-2 py-1"
+                      />
+                      {np.reserve && suggestedFp !== undefined && suggestedFp > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => updateNonplayer(index, 'fp', suggestedFp)}
+                          aria-label={`Use previous FP ${suggestedFp} for ${np.name}`}
+                          className="ml-2 rounded border border-orange-400 bg-orange-100 px-3 py-1 text-orange-900 hover:bg-orange-200"
+                        >
+                          {suggestedFp}
+                        </button>
+                      )}
+                    </td>
+                    <td className="border px-4 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        checked={np.reserve}
+                        onChange={(e) => updateNonplayer(index, 'reserve', e.target.checked)}
+                        className="h-5 w-5"
+                      />
+                    </td>
+                    <td className="border px-4 py-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void handleMarkAsLeft(np.playerId, np.name);
+                        }}
+                        className="rounded bg-red-500 px-3 py-1 text-white hover:bg-red-600"
+                      >
+                        Mark as Left
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -414,6 +414,8 @@ levels are updated
 - **Non-Players** (Step 3):
   - List of roster members who didn't participate
   - Reserve status toggles
+  - For reserve players with recorded FP in the previous clan battle, show a
+    button beside the FP field that copies that value into the field
 - **Review and Submit** (Step 4):
   - Summary of all entered data
   - Calculated statistics preview

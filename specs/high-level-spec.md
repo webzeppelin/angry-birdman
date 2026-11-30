@@ -186,6 +186,9 @@ Key Stories:
     player fp
 - Clan Admin enters metadata about non-players in the battle
   - Entered in the following order: nonplayer name, nonplayer fp
+  - For a reserve nonplayer with FP recorded in the immediately preceding
+    recorded clan battle, offer that FP as an optional one-click value. Do not
+    offer a value when the player has no FP in that battle.
 - Clan Admin selects disposition actions for roster members (Hold, Kick, etc.)
 - Clan Admin reviews battle information before submitting it to ensure that it
   is correct
