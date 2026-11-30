@@ -851,7 +851,7 @@ docker logs angrybirdman-postgres
 - **PostgreSQL Documentation**: https://www.postgresql.org/docs/
 - **Project Specification**: See `/specs/high-level-spec.md` Section 6 (Data
   Concepts)
-- **Implementation Plan**: See `/specs/implementation-plan.md` Step 2.2
+- **Implementation Plan**: See `/plans/implementation-plan.md` Step 2.2
 
 ---
 

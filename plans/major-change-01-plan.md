@@ -6,7 +6,7 @@
 
 - `specs/epics-and-stories.md` - Updated user stories
 - `implog/epics-and-stories-changes.md` - Specification changes log
-- `specs/major-change-01-status.md` - Implementation status tracker
+- `plans/major-change-01-status.md` - Implementation status tracker
 
 ## Executive Summary
 

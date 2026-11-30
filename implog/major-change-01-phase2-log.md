@@ -5,8 +5,8 @@
 **Phase**: 2 of 7  
 **Related Documents**:
 
-- `specs/major-change-01-plan.md` - Overall implementation plan
-- `specs/major-change-01-status.md` - Implementation status tracker
+- `plans/major-change-01-plan.md` - Overall implementation plan
+- `plans/major-change-01-status.md` - Implementation status tracker
 
 ## Overview
 

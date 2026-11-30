@@ -236,7 +236,7 @@ rollback.
 ### Task 7.8: Update major-change-01-status.md
 
 **Location**:
-`/home/aford/projects/angrybirdman/specs/major-change-01-status.md`
+`/home/aford/projects/angrybirdman/plans/major-change-01-status.md`
 
 **Changes Made**:
 
@@ -403,7 +403,7 @@ npm run lint
 
 ### Status Files Updated
 
-6. `/home/aford/projects/angrybirdman/specs/major-change-01-status.md`
+6. `/home/aford/projects/angrybirdman/plans/major-change-01-status.md`
    - Phase 7 completion documented
    - Overall status updated to complete
    - Timeline updated

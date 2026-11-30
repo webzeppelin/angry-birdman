@@ -5,7 +5,7 @@
 **Status**: ✅ Complete - All Phases Finished  
 **Started**: December 4, 2025  
 **Completed**: December 6, 2025  
-**Plan Document**: `specs/major-change-01-plan.md`
+**Plan Document**: `plans/major-change-01-plan.md`
 
 ---
 

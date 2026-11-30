@@ -33,6 +33,7 @@ angrybirdman/
 ├── implog/            # Summary log of implementation steps
 ├── keycloak/          # IdP configuration
 ├── docker/            # Docker configs
+├── plans/             # Project plans and progress trackers
 ├── specs/             # Project specifications (source of truth)
 └── README.md          # Project overview and setup instructions
 ```

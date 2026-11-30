@@ -161,7 +161,11 @@ components work together.
 
 ---
 
-### [implementation-plan.md](implementation-plan.md)
+## Plans and Progress
+
+The following documents are stored in the [plans directory](../plans/).
+
+### [implementation-plan.md](../plans/implementation-plan.md)
 
 **Purpose**: Detailed 12-week implementation strategy with actionable steps
 
@@ -202,7 +206,7 @@ criteria. This document serves as the primary roadmap for development.
 
 ---
 
-### [implementation-status.md](implementation-status.md)
+### [implementation-status.md](../plans/implementation-status.md)
 
 **Purpose**: Living document tracking implementation progress
 
@@ -281,10 +285,10 @@ instructions, and maintenance procedures.
    implementing UI components
 4. **Reference [epics-and-stories.md](epics-and-stories.md)** for detailed
    feature requirements and acceptance criteria
-5. **Follow [implementation-plan.md](implementation-plan.md)** for step-by-step
-   implementation guidance
-6. **Update [implementation-status.md](implementation-status.md)** as work
-   progresses
+5. **Follow [implementation-plan.md](../plans/implementation-plan.md)** for
+   step-by-step implementation guidance
+6. **Update [implementation-status.md](../plans/implementation-status.md)** as
+   work progresses
 
 ### For Product Owners
 
@@ -294,7 +298,8 @@ instructions, and maintenance procedures.
    stories and acceptance criteria
 3. **Consult [user-experience-specs.md](user-experience-specs.md)** for UX
    design decisions
-4. **Track progress in [implementation-status.md](implementation-status.md)**
+4. **Track progress in
+   [implementation-status.md](../plans/implementation-status.md)**
 
 ### For UX Designers
 
@@ -319,8 +324,8 @@ instructions, and maintenance procedures.
 
 1. **Start with [technology-plan.md](technology-plan.md)** Section 7
    (Infrastructure & DevOps)
-2. **Review [implementation-plan.md](implementation-plan.md)** Section 2
-   (Environment Setup)
+2. **Review [implementation-plan.md](../plans/implementation-plan.md)** Section
+   2 (Environment Setup)
 3. **Reference [technology-plan.md](technology-plan.md)** Section 6
    (Authentication & Authorization) for Keycloak setup
 

@@ -8,7 +8,7 @@ centralized schedule.
 
 **Date**: December 2024  
 **Status**: Complete (with test auth notes)  
-**Reference**: specs/major-change-01-plan.md Phase 4
+**Reference**: plans/major-change-01-plan.md Phase 4
 
 ## Objectives
 
@@ -215,7 +215,7 @@ npm test api/tests/routes/master-battles.test.ts
 
 ## Next Steps (Phase 5)
 
-Per specs/major-change-01-plan.md:
+Per plans/major-change-01-plan.md:
 
 - **Phase 5**: Data Migration & Backfill
   - Script to analyze existing clan_battles for start/end dates

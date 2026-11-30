@@ -588,7 +588,7 @@ git reset --hard
 ## Related Documentation
 
 - [Database README](../database/README.md) - Database schema documentation
-- [Implementation Plan](../specs/implementation-plan.md) - Step 4.3 Development
+- [Implementation Plan](../plans/implementation-plan.md) - Step 4.3 Development
   Scripts
 - [Docker README](../docker/README.md) - Docker infrastructure guide
 - [Root README](../README.md) - Project overview

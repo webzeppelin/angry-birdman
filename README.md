@@ -148,7 +148,8 @@ angrybirdman/
 │   ├── high-level-spec.md
 │   ├── user-experience-specs.md
 │   ├── epics-and-stories.md
-│   ├── technology-plan.md
+│   └── technology-plan.md
+├── plans/             # Project plans and progress trackers
 │   ├── implementation-plan.md
 │   └── implementation-status.md
 ├── docker/            # Docker configurations
@@ -201,7 +202,7 @@ Keycloak admin console and add it to your `.env` file. See the
 
 ## Documentation
 
-Comprehensive documentation is available in the `specs/` directory:
+Specifications are available in the `specs/` directory:
 
 - **[high-level-spec.md](specs/high-level-spec.md)** - Complete system
   specification including data model and calculations
@@ -211,11 +212,14 @@ Comprehensive documentation is available in the `specs/` directory:
   organized into 7 epics
 - **[technology-plan.md](specs/technology-plan.md)** - Detailed technology stack
   documentation
-- **[implementation-plan.md](specs/implementation-plan.md)** - 12-week
+- **[Specification index](specs/README.md)** - Complete specification index
+
+Plans and progress trackers are available in the `plans/` directory:
+
+- **[implementation-plan.md](plans/implementation-plan.md)** - 12-week
   implementation strategy
-- **[implementation-status.md](specs/implementation-status.md)** - Progress
+- **[implementation-status.md](plans/implementation-status.md)** - Progress
   tracking
-- **[index.md](specs/index.md)** - Complete specification index
 
 Additional documentation:
 
@@ -356,5 +360,5 @@ administration easier and more data-driven.
 
 **Status**: 🟡 In Development
 
-See [implementation-status.md](specs/implementation-status.md) for current
+See [implementation-status.md](plans/implementation-status.md) for current
 progress.

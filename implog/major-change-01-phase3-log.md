@@ -5,8 +5,8 @@
 **Status**: ✅ Complete  
 **Related Documents**:
 
-- `specs/major-change-01-plan.md` - Master implementation plan
-- `specs/major-change-01-status.md` - Status tracker
+- `plans/major-change-01-plan.md` - Master implementation plan
+- `plans/major-change-01-status.md` - Status tracker
 - `implog/major-change-01-phase1-log.md` - Database schema implementation
 - `implog/major-change-01-phase2-log.md` - Common utilities implementation
 

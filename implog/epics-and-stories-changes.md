@@ -243,5 +243,5 @@ and user-friendly battle data management system. By centralizing the battle
 schedule, we eliminate inconsistencies, reduce manual data entry, and enable
 future cross-clan features while maintaining clarity about timezone handling.
 
-**Next Steps**: See `specs/major-change-01-plan.md` for detailed implementation
-plan and `specs/major-change-01-status.md` for progress tracking.
+**Next Steps**: See `plans/major-change-01-plan.md` for detailed implementation
+plan and `plans/major-change-01-status.md` for progress tracking.
