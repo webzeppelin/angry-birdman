@@ -7,7 +7,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // Vitest 4 simplified exclude - only add what's needed beyond defaults
+    // Only add exclusions beyond Vitest's defaults.
     exclude: ['**/dist/**', '**/.{idea,cache,output,temp}/**'],
 
     // Set environment variables for tests
@@ -25,7 +25,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],
       reportsDirectory: './coverage',
-      // Vitest 4: explicitly include source files for coverage
+      // Include source files so untested modules appear in coverage.
       include: ['src/**/*.ts'],
       exclude: [
         'src/**/*.d.ts',
@@ -52,7 +52,6 @@ export default defineConfig({
 
     // Run test files sequentially to avoid database conflicts
     // since all tests share the same test database
-    // Vitest 4: fileParallelism is replaced with maxWorkers + isolate
     maxWorkers: 1,
 
     // Test timeout for database operations
