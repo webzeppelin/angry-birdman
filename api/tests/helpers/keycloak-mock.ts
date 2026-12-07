@@ -14,14 +14,14 @@
  *   });
  */
 
-import { vi } from 'vitest';
+import { type MockedObject, vi } from 'vitest';
 
-import type { UserCredentials } from '../../src/services/keycloak.service';
+import type { KeycloakService, UserCredentials } from '../../src/services/keycloak.service';
 
 /**
  * Mock Keycloak Service with all methods as Vitest mock functions
  */
-export const mockKeycloakService = {
+export const mockKeycloakService: MockedObject<Pick<KeycloakService, keyof KeycloakService>> = {
   init: vi.fn().mockResolvedValue(undefined),
 
   registerUser: vi
@@ -151,5 +151,5 @@ export function mockRoleNotFoundError(): void {
  * Configure the mock to simulate user not found error
  */
 export function mockUserNotFoundError(): void {
-  mockKeycloakService.getUser.mockResolvedValue(null);
+  mockKeycloakService.getUser.mockResolvedValue(undefined);
 }

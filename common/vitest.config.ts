@@ -5,7 +5,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // Vitest 4 simplified exclude - only add what's needed beyond defaults
+    // Only add exclusions beyond Vitest's defaults.
     exclude: ['**/dist/**', '**/.{idea,cache,output,temp}/**'],
 
     // Coverage configuration
@@ -13,7 +13,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],
       reportsDirectory: './coverage',
-      // Vitest 4: explicitly include source files for coverage
+      // Include source files so untested modules appear in coverage.
       include: ['src/**/*.ts'],
       exclude: [
         'src/**/*.d.ts',
