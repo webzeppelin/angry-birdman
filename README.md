@@ -196,6 +196,10 @@ npm run dev
 
 Access the application at http://localhost:3000
 
+`npm run docker:up` validates the PostgreSQL image, data volume, and mount as a
+complete triplet before starting services. The example environment keeps the
+PostgreSQL 15 defaults; do not change only one of these values.
+
 **Note**: You'll need to get the `KEYCLOAK_ADMIN_CLIENT_SECRET` from the
 Keycloak admin console and add it to your `.env` file. See the
 [New Developer Guide](docs/new-developer-guide.md) for details.

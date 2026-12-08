@@ -17,15 +17,17 @@ cd "$DEPLOY_DIR"
 echo "Pulling latest code..."
 git pull origin main
 
+set -a
+source "$ENV_FILE"
+set +a
+bash "$DEPLOY_DIR/scripts/validate-postgres-triplet.sh" prod --env-file "$ENV_FILE"
+
 # Pull latest images
 echo "Pulling latest Docker images..."
 docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" pull
 
 # Run database migrations
 echo "Running database migrations..."
-set -a
-source "$ENV_FILE"
-set +a
 docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm \
   -e DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public" \
   api npx prisma migrate deploy

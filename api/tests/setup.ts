@@ -7,13 +7,13 @@ import { beforeEach, afterAll } from 'vitest';
 // Load environment variables from .env file
 config({ path: '../../.env' });
 
-// Create a singleton PrismaClient for tests
-// Use a separate database or schema for testing
-// Default to local database connection if not explicitly set
+// Create a singleton PrismaClient for tests and keep app plugins on the same
+// isolated database when a test temporarily changes NODE_ENV.
 const connectionString =
   process.env.DATABASE_URL_TEST ||
-  process.env.DATABASE_URL ||
-  'postgresql://angrybirdman:angrybirdman_dev_password@localhost:5432/angrybirdman?schema=public';
+  'postgresql://angrybirdman:angrybirdman_dev_password@localhost:5432/angrybirdman_test?schema=public';
+process.env.DATABASE_URL_TEST = connectionString;
+process.env.DATABASE_URL = connectionString;
 
 // Create PostgreSQL connection pool
 const pool = new pg.Pool({ connectionString });

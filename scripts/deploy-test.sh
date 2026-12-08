@@ -13,6 +13,11 @@ ENV_FILE="docker/.env.test"
 
 cd "$DEPLOY_DIR"
 
+set -a
+source "$ENV_FILE"
+set +a
+bash "$DEPLOY_DIR/scripts/validate-postgres-triplet.sh" test --env-file "$ENV_FILE"
+
 # Pull latest images
 echo "Pulling latest Docker images..."
 docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" pull

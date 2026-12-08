@@ -115,7 +115,8 @@ To automatically import the realm when Keycloak starts:
    keycloak:
      command: start-dev --import-realm
    ```
-3. Start Keycloak: `docker-compose up keycloak`
+3. Start Keycloak:
+   `bash scripts/validate-postgres-triplet.sh local && docker compose up keycloak`
 
 **Note**: The `--import-realm` flag imports all JSON files from
 `/opt/keycloak/data/import` directory, but skips realms already in the database.

@@ -47,7 +47,8 @@ created**. If you need to re-run initialization:
 
 1. Stop and remove the container: `docker-compose down`
 2. Remove the PostgreSQL volume: `docker volume rm angrybirdman-postgres-data`
-3. Start the container again: `docker-compose up postgres`
+3. Start the container again:
+   `bash scripts/validate-postgres-triplet.sh local && docker compose up postgres`
 
 ### Manual Execution
 

@@ -32,7 +32,7 @@ containerized development environment with all required services:
 
 3. **Start all services:**
    ```bash
-   docker-compose up -d
+   npm run docker:up
    ```
 4. **View logs:**
 
@@ -210,13 +210,13 @@ and optional development tools.
 
 ```bash
 # Start all services
-docker-compose up -d
+npm run docker:up
 
 # Start specific service
-docker-compose up -d postgres
+bash scripts/validate-postgres-triplet.sh local && docker compose up -d postgres
 
 # Start with logs in foreground
-docker-compose up
+bash scripts/validate-postgres-triplet.sh local && docker compose up
 ```
 
 ### Stopping Services
@@ -318,7 +318,7 @@ docker-compose down -v
 docker volume prune
 
 # Start fresh
-docker-compose up -d
+npm run docker:up
 
 # Check initialization logs
 docker-compose logs postgres keycloak
@@ -330,10 +330,10 @@ After changing configuration files:
 
 ```bash
 # Rebuild and restart services
-docker-compose up -d --build
+bash scripts/validate-postgres-triplet.sh local && docker compose up -d --build
 
 # Or recreate specific service
-docker-compose up -d --force-recreate postgres
+bash scripts/validate-postgres-triplet.sh local && docker compose up -d --force-recreate postgres
 ```
 
 ### Add Development Tools
@@ -349,7 +349,7 @@ redis-commander: # http://localhost:8081
 Then restart:
 
 ```bash
-docker-compose up -d
+npm run docker:up
 ```
 
 ## Networking
@@ -478,7 +478,7 @@ docker-compose logs keycloak
 # Fix PostgreSQL volume permissions
 docker-compose down
 docker volume rm angrybirdman-postgres-data
-docker-compose up -d postgres
+bash scripts/validate-postgres-triplet.sh local && docker compose up -d postgres
 ```
 
 ### Network Issues
@@ -487,7 +487,7 @@ docker-compose up -d postgres
 # Recreate network
 docker-compose down
 docker network rm angrybirdman-network
-docker-compose up -d
+npm run docker:up
 
 # Check network connectivity
 docker exec angrybirdman-keycloak ping postgres

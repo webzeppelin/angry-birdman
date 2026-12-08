@@ -1,7 +1,7 @@
 services:
   # PostgreSQL - Primary database for application data and Keycloak
   postgres:
-    image: postgres:15-alpine
+    image: ${POSTGRES_IMAGE:-postgres:15-alpine}
     container_name: angrybirdman-postgres
     restart: unless-stopped
     environment:
@@ -13,7 +13,7 @@ services:
     ports:
       - '${POSTGRES_PORT:-5432}:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:${POSTGRES_DATA_MOUNT:-/var/lib/postgresql/data}
       - ./database/postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
       - angrybirdman-network
@@ -100,7 +100,7 @@ networks:
 
 volumes:
   postgres_data:
-    name: angrybirdman-postgres-data
+    name: ${POSTGRES_VOLUME_NAME:-angrybirdman-postgres-data}
   valkey_data:
     name: angrybirdman-valkey-data
   keycloak_data:

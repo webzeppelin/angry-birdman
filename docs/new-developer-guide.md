@@ -37,7 +37,8 @@ development machine:
 | **Node.js**        | 24.0.0+         | JavaScript runtime            | [nodejs.org](https://nodejs.org/) (LTS version)               |
 | **npm**            | 11.0.0+         | Package manager               | Included with Node.js                                         |
 | **Docker Desktop** | 24.0+           | Container platform            | [docker.com](https://www.docker.com/products/docker-desktop/) |
-| **Docker Compose** | 2.0+            | Multi-container orchestration | Included with Docker Desktop                                  |
+| **Docker Compose** | 2.28.0+         | Multi-container orchestration | Included with Docker Desktop                                  |
+| **jq**             | Latest          | PostgreSQL Compose validation | [jqlang.org](https://jqlang.org/)                             |
 
 ### Verify Installations
 
@@ -48,7 +49,8 @@ git --version
 node --version
 npm --version
 docker --version
-docker-compose --version
+docker compose version
+jq --version
 ```
 
 All commands should output their respective version numbers.
@@ -149,6 +151,11 @@ include:
 - **PostgreSQL** (port 5432) - Application database
 - **Keycloak** (port 8080) - Identity provider for authentication
 - **Valkey** (port 6379) - Cache and session storage
+
+Before starting services, the command validates the PostgreSQL image, data
+volume, and mount together. Keep the three PostgreSQL settings in `.env`
+consistent; the example values retain PostgreSQL 15 until an environment is
+explicitly upgraded.
 
 **Wait for services to be healthy** (about 30-60 seconds):
 

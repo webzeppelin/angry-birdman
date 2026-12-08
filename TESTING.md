@@ -375,7 +375,7 @@ Tests run automatically in CI/CD pipelines (when configured):
 
 ### Database Connection Errors
 
-- Ensure Docker containers are running: `docker-compose up -d`
+- Ensure Docker containers are running: `npm run docker:up`
 - Check DATABASE_URL environment variable
 - Verify database migrations are applied
 

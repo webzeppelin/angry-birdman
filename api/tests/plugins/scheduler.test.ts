@@ -144,6 +144,14 @@ describe('Scheduler Plugin Integration', () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'development';
 
+    const appDatabaseUrl = new URL(process.env.DATABASE_URL!);
+    const testDatabaseUrl = new URL(process.env.DATABASE_URL_TEST!);
+    expect([appDatabaseUrl.hostname, appDatabaseUrl.port, appDatabaseUrl.pathname]).toEqual([
+      testDatabaseUrl.hostname,
+      testDatabaseUrl.port,
+      testDatabaseUrl.pathname,
+    ]);
+
     // Set scheduler enabled
     await prisma.systemSetting.upsert({
       where: { key: 'schedulerEnabled' },

@@ -28,6 +28,7 @@ TAG=$1
 cd "$DEPLOY_DIR"
 
 echo "Rolling back to tag: $TAG"
+bash "$DEPLOY_DIR/scripts/validate-postgres-triplet.sh" prod --env-file "$ENV_FILE"
 
 # Pin the image tag, generate a resolved compose config, and redeploy
 export IMAGE_TAG=$TAG

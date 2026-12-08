@@ -41,7 +41,7 @@ echo ""
 echo -e "${YELLOW}Checking database connection...${NC}"
 if ! docker ps | grep -q postgres; then
   echo -e "${RED}✗ Error: PostgreSQL container not running${NC}"
-  echo -e "  Please start the database with: ${YELLOW}docker-compose up -d${NC}"
+  echo -e "  Please start the database with: ${YELLOW}npm run docker:up${NC}"
   exit 1
 fi
 

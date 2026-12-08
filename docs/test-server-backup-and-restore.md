@@ -203,10 +203,13 @@ The backup script automatically deletes backups older than the retention period
 
 If the test server needs to be rebuilt:
 
-1. Deploy fresh containers using docker-compose
+1. Validate the PostgreSQL configuration and deploy fresh containers:
+   ```bash
+   bash scripts/validate-postgres-triplet.sh test --env-file docker/.env.test
+   ```
 2. Stop all services except PostgreSQL:
    ```bash
-   docker compose -f docker/docker-compose.test.yml stop api frontend keycloak
+   docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test stop api frontend keycloak
    ```
 3. Restore both databases:
    ```bash
@@ -216,7 +219,8 @@ If the test server needs to be rebuilt:
    ```
 4. Restart all services:
    ```bash
-   docker compose -f docker/docker-compose.test.yml up -d
+   bash scripts/validate-postgres-triplet.sh test --env-file docker/.env.test
+   docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test up -d
    ```
 5. Verify application functionality at https://192.168.0.70
 

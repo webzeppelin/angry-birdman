@@ -84,7 +84,7 @@ fi
 echo -e "${YELLOW}Checking Docker services...${NC}"
 if ! docker ps | grep -q angrybirdman-postgres; then
   echo -e "${RED}Error: PostgreSQL container is not running${NC}"
-  echo -e "${YELLOW}Start services with: docker-compose up -d${NC}"
+  echo -e "${YELLOW}Start services with: npm run docker:up${NC}"
   exit 1
 fi
 echo -e "${GREEN}✓ PostgreSQL container is running${NC}"

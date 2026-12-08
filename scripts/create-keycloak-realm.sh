@@ -71,7 +71,7 @@ if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
     echo -e "${RED}❌ Error: Keycloak container not running${NC}"
     echo "   Expected container: $CONTAINER_NAME"
     echo ""
-    echo "   Start Keycloak with: docker compose up -d keycloak"
+    echo "   Start Keycloak with: npm run docker:up -- keycloak"
     exit 1
 fi
 

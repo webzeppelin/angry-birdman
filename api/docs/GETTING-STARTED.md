@@ -28,7 +28,7 @@ npm install
 
 ```bash
 # Start PostgreSQL, Keycloak, and Valkey
-docker-compose up -d
+npm run docker:up
 
 # Verify services are running
 docker ps

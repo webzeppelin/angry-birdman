@@ -213,15 +213,15 @@ and `docs/test-server-backup-and-restore.md`. Update directly affected setup and
 recovery documentation as part of the execution change; do not store generated
 secrets or dumps in the repository.
 
-- [ ] Recheck Keycloak/Prisma support, 15-to-18 migration notes for each
+- [x] Recheck Keycloak/Prisma support, 15-to-18 migration notes for each
       intervening major version, current PR status, and image availability.
       Record the exact 18 Alpine patch/digest and architecture after testing. If
       support for the deployed versions cannot be confirmed, stop and report the
       gap before either server cutover.
-- [ ] Recheck PuTTY MCP connectivity, saved session host identity, and Pageant
+- [x] Recheck PuTTY MCP connectivity, saved session host identity, and Pageant
       authentication; perform only read-only inventory initially. Stop if
       session or host identity differs from the owner's specification.
-- [ ] Read-only inventory on each host: actual deployment commit, image digest,
+- [x] Read-only inventory on each host: actual deployment commit, image digest,
       database server version, Compose and override sources, Docker mount and
       volume names, all databases and owners, sizes, roles and memberships,
       extensions, locale/encoding, database grants, non-default settings,
@@ -229,18 +229,18 @@ secrets or dumps in the repository.
       schedule and retention. Record metadata only, not password hashes or data.
       Confirm the actual Docker daemon; on shared machines coordinate with other
       users and do not stop unrelated processes.
-- [ ] Calculate space for the retained 15 volume, new 18 volume, dumps, a
+- [x] Calculate space for the retained 15 volume, new 18 volume, dumps, a
       separate rehearsal restore, and headroom on each actual backing
       filesystem. Measure dump/restore times in rehearsal. Block if space,
       maintenance window, tested off-host backup, or recovery point is
       insufficient.
-- [ ] Implement and test the backwards-compatible Compose triplets above. Run
+- [x] Implement and test the backwards-compatible Compose triplets above. Run
       `docker compose config` checks privately for default and 18 combinations,
       and establish that normal workflows keep an unconverted server on 15.
       Confirm future deploys preserve the selected 18 volume and do not
       reinitialize it. Review workflow behavior for running migrations before
       the `up` step. No production tag or workflow dispatch yet.
-- [ ] Create and test a repeatable, strictly failing migration procedure in an
+- [x] Create and test a repeatable, strictly failing migration procedure in an
       isolated local network/container and new volume. Use a securely provided
       connection credential; do not put it in command arguments or logs. Capture
       globals and every user database with the 18 tools, checksums, exit status,
@@ -248,15 +248,15 @@ secrets or dumps in the repository.
       target with the distinct bootstrap role. Ensure the original
       role/passwords, ownership, grants, database creation settings, extensions,
       and `_prisma_migrations` history survive.
-- [ ] Inject a failed SQL statement and a bad archive/checksum in the isolated
+- [x] Inject a failed SQL statement and a bad archive/checksum in the isolated
       rehearsal: the run must stop nonzero and never report success. Verify
       missing roles, duplicate bootstrap roles, unavailable locale/extensions,
       or insufficient space also stop before cutover.
-- [ ] Compare source/target user database list and owners, schema and extension
+- [x] Compare source/target user database list and owners, schema and extension
       inventory, migration records, selected app and Keycloak table counts,
       sequence values, and representative rows without exposing personal data.
       Record the comparison method and baseline for use on each host.
-- [ ] Prove the restored 18 cluster survives container recreation with the named
+- [x] Prove the restored 18 cluster survives container recreation with the named
       volume, validate authentication from the app and Keycloak, and rehearse
       rollback to the untouched 15 volume **before any 18 writes**. Run targeted
       application/Keycloak functional tests and `ANALYZE` on the restored
@@ -265,20 +265,20 @@ secrets or dumps in the repository.
 
 ## 3. Local Development Cutover
 
-- [ ] Confirm the local Docker daemon and identify all active clients, including
+- [x] Confirm the local Docker daemon and identify all active clients, including
       development servers, test runners, and the `angrybirdman_test` database.
       Notify/coordinate with other users of the shared environment. Schedule a
       local write freeze; preserve all three observed user databases and any
       additional databases found at execution.
-- [ ] With all writers stopped, capture fresh 18-client globals and per-database
+- [x] With all writers stopped, capture fresh 18-client globals and per-database
       dumps from the 15 server, checksum them, verify archive readability, and
       retain a protected copy outside the database volume. Take supplementary
       normal app/Keycloak backups if useful. Keep the 15 image and volume.
-- [ ] Restore to the isolated, uniquely named 18 volume; perform all metadata,
+- [x] Restore to the isolated, uniquely named 18 volume; perform all metadata,
       count, sequence, role, and schema comparisons from section 2. Fail closed
       on any restore error or missing database. Do not start the production
       service against an empty/unverified volume.
-- [ ] Switch only local Compose to the complete 18 triplet, restart the
+- [x] Switch only local Compose to the complete 18 triplet, restart the
       database, and confirm `SHOW server_version`, actual mount source, and
       health. Restart Keycloak and development services. Recreate PostgreSQL
       once and confirm all databases and representative records persist.
@@ -287,8 +287,23 @@ secrets or dumps in the repository.
       and targeted automated tests. Run tests only against a verified disposable
       test database; API tests may clean tables. Verify the app database is
       never the test target. Confirm backup and isolated 18 restore.
-- [ ] Record results and the last safe rollback point. Stop on any failure; do
+- [x] Record results and the last safe rollback point. Stop on any failure; do
       not begin test-server cutover until local validation passes.
+
+Local cutover status: PostgreSQL 18 is active and healthy on the new local
+volume; the PostgreSQL 15 volume remains intact and the Compose rollback was
+exercised before application writes. Keycloak health/realm discovery, Prisma
+migration status, and the full API suite (136 tests) passed; the API suite used
+and removed a fresh disposable PostgreSQL 18 database. An earlier test run
+leaked one scheduler-generated battle and date update into the app database;
+both were restored from the protected final snapshot, and post-recovery row and
+sequence comparisons match that snapshot. The test setup now pins both database
+URLs to the disposable test database, with a regression assertion for the
+development-mode scheduler case. The API/frontend processes are not running.
+Starting the API in development runs an initial scheduler check, so the owner
+should account for that expected write during manual validation. Owner manual
+login/logout, admin access, and representative read/write validation remain
+pending; do not begin §4 until the owner confirms them.
 
 ## 4. Test Server Cutover
 

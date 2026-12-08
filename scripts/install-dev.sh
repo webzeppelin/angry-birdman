@@ -16,7 +16,7 @@
 #
 # Prerequisites:
 #   - Node.js 24.0.0+ and npm 11.0.0+
-#   - Docker Desktop with Docker Compose
+#   - Docker Desktop with Docker Compose 2.28.0+
 #   - Git (project already cloned)
 #
 # Usage:
@@ -41,6 +41,7 @@ NC='\033[0m' # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+source "${SCRIPT_DIR}/compose-version.sh"
 
 # Configuration
 SKIP_ENV=false
@@ -203,9 +204,22 @@ check_prerequisites() {
     # Check Docker Compose
     if docker compose version >/dev/null 2>&1; then
         COMPOSE_VERSION=$(docker compose version --short)
-        print_success "Docker Compose ${COMPOSE_VERSION} is available"
+        if compose_version_supported "$COMPOSE_VERSION"; then
+            print_success "Docker Compose ${COMPOSE_VERSION} is available"
+        else
+            print_error "Docker Compose ${COMPOSE_VERSION} is unsupported (requires 2.28.0+)"
+            all_ok=false
+        fi
     else
         print_error "Docker Compose is not available"
+        all_ok=false
+    fi
+
+    # Check jq (used to validate the resolved PostgreSQL Compose triplet)
+    if command_exists jq; then
+        print_success "jq is available"
+    else
+        print_error "jq is not installed (required to validate PostgreSQL Compose configuration)"
         all_ok=false
     fi
     
@@ -328,6 +342,11 @@ start_docker_services() {
     print_step "3" "Start Docker Services"
     
     cd "${PROJECT_ROOT}"
+
+    if ! bash "${SCRIPT_DIR}/validate-postgres-triplet.sh" local; then
+        print_error "PostgreSQL Compose configuration is unsafe; refusing to start services."
+        exit 1
+    fi
     
     # Check if containers are already running
     if docker compose ps --services --filter "status=running" | grep -q .; then

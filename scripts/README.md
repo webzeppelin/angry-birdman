@@ -400,11 +400,17 @@ npm run docker:restart    # Restart Docker services
 npm run docker:clean      # Remove all volumes and containers
 ```
 
+`npm run docker:up` validates the resolved PostgreSQL image, named volume, and
+mount before starting local services. Deployment and rollback scripts perform
+the same check against their environment file.
+
 ## Prerequisites
 
 All scripts require:
 
 - **Docker Desktop** running with angrybirdman services
+- **Docker Compose 2.28.0+** for PostgreSQL Compose validation
+- **jq** available on `PATH` for PostgreSQL Compose validation
 - **bash** shell (Linux, macOS, WSL2 on Windows)
 - **Project root** as working directory
 - **Node.js 20+** and **npm 10+** installed

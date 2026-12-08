@@ -40,7 +40,7 @@ Fastify-based REST API backend for the Angry Birdman clan management system.
 npm install
 
 # Start infrastructure services
-docker-compose up -d
+npm run docker:up
 
 # Set up environment
 cp api/.env.example api/.env
@@ -51,6 +51,9 @@ npm run db:migrate --workspace=database
 # (Optional) Seed with sample data
 npm run db:seed --workspace=database
 ```
+
+The startup command validates the PostgreSQL image, data volume, and mount as a
+complete triplet before starting services.
 
 ### Development
 
