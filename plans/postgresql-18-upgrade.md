@@ -1,0 +1,389 @@
+# PostgreSQL 18 Upgrade Implementation Plan
+
+> **For agentic workers:** Use superpowers:executing-plans to execute this
+> operational plan. This document is for review, not authorization to change any
+> database, merge a PR, push a tag, or deploy. Execute only after the owner
+> approves the plan and the relevant maintenance window.
+
+**Goal:** Upgrade each existing PostgreSQL 15 cluster, including its application
+and Keycloak databases, to PostgreSQL 18 without losing data, progressing from
+local development to the home test server to production.
+
+**Architecture:** Use PostgreSQL 18 client tools to logically export the
+quiesced PostgreSQL 15 cluster, including roles and every user database, then
+restore into a fresh PostgreSQL 18 named volume. Keep the PostgreSQL 15 volume
+and image unchanged for rollback. Configure each environment to opt in
+independently so a test deployment cannot prematurely upgrade production.
+
+**Tech stack:** PostgreSQL 15 and 18 official Alpine images, Docker Compose,
+Prisma 7, Keycloak 26.8, GitHub Actions, and PuTTY MCP with Pageant.
+
+**Sources:** The owner's request; the three Compose files and deployment
+workflows in this repository;
+[PostgreSQL upgrade documentation](https://www.postgresql.org/docs/18/upgrading.html);
+[PostgreSQL 18 migration notes](https://www.postgresql.org/docs/18/release-18.html);
+the
+[official PostgreSQL image documentation](https://hub.docker.com/_/postgres);
+[Keycloak supported configurations](https://www.keycloak.org/server/supported-configurations);
+and
+[Prisma 7 supported databases](https://www.prisma.io/docs/orm/v7/reference/supported-databases).
+
+## Global Constraints
+
+- Order: local, test, production. Each phase must pass its gate before the next.
+- As of 2026-12-07, the current Keycloak supported configurations and the Prisma
+  7 supported database list both include PostgreSQL 18. Recheck support for the
+  exact deployed versions at execution time; if that cannot be confirmed, stop
+  and report the gap before any server cutover. Vendor support does not replace
+  the local and test-stage compatibility checks.
+- Use `betterthanpi-auto` as `aford` and `www.angrybirdman.org` as `ec2-user`
+  via PuTTY MCP, with Pageant enabled; never use password authentication.
+  Commands requiring elevated privileges must use narrowly scoped `sudo -n`.
+- Do not expose credentials, role password hashes, database contents, or
+  environment files in chat, logs, commits, tickets, or shell history. Dumps and
+  cluster globals include sensitive authentication information; protect them.
+- Do not run `docker compose down -v`, `docker volume prune`,
+  `npm run docker:clean`, destructive Prisma resets, or delete old volumes. Do
+  not remove old backups or images during this project.
+- Never point PostgreSQL 18 at the PostgreSQL 15 data directory. Never restore
+  PostgreSQL 18 data into PostgreSQL 15 or pretend an 18-to-15 downgrade is
+  supported.
+- Keep backups and old volumes separate for each environment. Never transfer
+  test or local data into production.
+- Prevent all deployments, scheduled jobs, and external writers from running
+  during each cutover and recovery. Confirm there are no other database clients
+  before taking final dumps. Do not rely solely on stopping the API.
+- Record image digests, exact commands, checks, durations, restore points, and
+  decisions without recording secrets. Require a separate production go/no-go
+  after the test gate, even if this plan is approved.
+
+## Review Focus
+
+1. **Data missed by an app-only backup:** preserve every non-template database,
+   global roles, memberships, owners, ACLs, extensions, and settings; verify the
+   local `angrybirdman_test` database as well as both requested DBs.
+2. **Incorrect 18 volume layout:** verify the actual PostgreSQL 18 `PGDATA`
+   resides in a new named volume mounted at `/var/lib/postgresql`; verify data
+   remains after recreating the database container.
+3. **Deployments racing the migration:** both workflows pull `main` and run
+   Compose before the final deploy step. Keep unconverted servers on 15 until
+   they are individually opted in; verify migrations cannot auto-recreate them
+   against the wrong volume.
+4. **Incomplete or false-positive restore:** restore the exact final dumps with
+   strict error checking, compare inventories and meaningful counts, and
+   rehearse rollback. Checksums by themselves do not establish restorability.
+5. **Rollback after writes:** the old 15 volume becomes stale as soon as 18
+   accepts writes. Recovery after that point needs an explicitly accepted data
+   loss boundary or a separately designed and tested reverse migration.
+
+## 1. Findings and Design Decisions
+
+### Observed starting point
+
+| Environment | Repository configuration                                 | Database volume                                                          | Status                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local       | `docker-compose.yml`, plus `docker-compose.override.yml` | `angrybirdman-postgres-data`, mounted at `/var/lib/postgresql/data`      | Read-only inspection found PostgreSQL 15.14, `angrybirdman`, `keycloak`, and `angrybirdman_test`; all three use UTF-8 and `en_US.UTF-8`. Only `plpgsql` was found in their extension inventories. |
+| Test        | `docker/docker-compose.test.yml`                         | `angrybirdman-test-postgres-data`, mounted at `/var/lib/postgresql/data` | Compose specifies 15; actual server state and the full database inventory are not yet verified. The guide names `angrybirdman_test` and `keycloak_test`.                                          |
+| Production  | `docker/docker-compose.prod.yml`                         | `angrybirdman-prod-postgres-data`, mounted at `/var/lib/postgresql/data` | Compose and the owner's inventory specify 15; actual deployed state and full database inventory are not yet verified.                                                                             |
+
+On 2026-12-07, read-only PuTTY MCP checks confirmed SSH access to `betterthanpi`
+as `aford` and production as `ec2-user`, with Pageant enabled. Only host and
+user identity were checked; remote database and deployment inventories remain
+unverified. Recheck access and live state before execution. Names in
+documentation or `.env` files are not proof that no additional databases or
+clients exist.
+
+For `plink_exec`, supply the saved session name as `host` and omit
+`session_name`: `betterthanpi-auto` for test and `www.angrybirdman.org` for
+production. In this environment, supplying both fields caused the extra host
+argument to be interpreted as a remote command. Check stderr and the exit code
+and use fail-fast commands rather than relying on the final command alone.
+
+PR #25 changes the local image tag only. PR #26 changes the test and production
+image tags only. Both propose `postgres:19-alpine` but leave the 15-era mount
+unchanged and contain no data migration. **Do not merge either PR.** After the
+18 upgrade is complete, close both PRs without merging, per the owner's request.
+PostgreSQL 18 uses `/var/lib/postgresql/18/docker` by default and the image
+declares `/var/lib/postgresql` as its volume. Changing only the tag cannot
+upgrade PostgreSQL 15 data and may fail startup or leave storage misconfigured.
+
+The standard server backup scripts dump the two configured databases
+individually, not cluster-global roles or any additional databases. They remain
+useful supplementary backups, not a sufficient migration alone.
+`scripts/restore-test-server-db.sh` invokes `psql` without `ON_ERROR_STOP=1`,
+suppresses restore output, and permits continuing after a failed checksum with
+`--yes`; do not use it as the migration success check. Test and production
+deployment workflows pull `main`, run `prisma migrate deploy` through Compose,
+then recreate the stack. A tag's app image SHA does not pin the Compose files
+pulled from `main`.
+
+### Migration method
+
+Use logical dump/restore rather than `pg_upgrade --link` or logical replication.
+This is slower and requires a maintenance window, but it keeps the 15 volume
+independent and avoids a custom image with both major versions. Local databases
+are small; size and downtime on each remote host still need measurement. If a
+rehearsal cannot fit the approved outage or storage budget, stop and propose a
+separately reviewed migration method; do not silently switch to hard-link mode.
+
+Use PostgreSQL 18 `pg_dump` and `pg_dumpall` against the 15 server. Capture
+globals with `pg_dumpall --globals-only` and each non-template user database in
+a custom-format archive with `pg_dump --format=custom --create`. Restore globals
+with `psql -X -v ON_ERROR_STOP=1`, then each database with
+`pg_restore --exit-on-error --create` against a maintenance database. Retain
+ownership and ACLs; do not use `--no-owner` or `--no-acl`.
+
+Initialize the isolated target with a **temporary bootstrap superuser name
+confirmed absent from the source** and `POSTGRES_DB=postgres`; do not mount the
+project's initialization scripts or start Keycloak/API against it. Restore the
+source roles before databases, so its original bootstrap role does not collide
+with the target bootstrap role. Preserve role password hashes and memberships
+and test real password authentication. The temporary bootstrap role must not own
+restored application objects. After authenticated access as the original
+administrator has been independently proven, inspect target-created system
+database/template ownership and other dependencies. Reassign them where safe,
+then remove the bootstrap role only if no dependencies remain; otherwise lock
+its login and document why it remains. Never expose it to clients or commit its
+credentials.
+
+Before using this recipe, inventory `postgres`, `template1`, tablespaces,
+configuration, extensions, locale providers, encoding, database/role settings,
+and database-level ACLs. If `postgres` or `template1` contains non-default
+objects, if custom templates or external tablespaces exist, or if anything
+cannot be reproduced without conflicts on the new cluster, **stop and add a
+rehearsed preservation procedure** before proceeding. The standard `postgres`
+and template databases already exist in the initialized target; blindly
+restoring them with `--create` will conflict. Compare and preserve relevant
+settings explicitly; logical dumps do not carry every server setting,
+authentication rule, replication slot, or external file. PostgreSQL recommends
+using the newer version's dump tools for a major-version upgrade.
+
+PostgreSQL 18 enables data checksums by default on newly initialized clusters
+and deprecates MD5 password authentication. Confirm target checksum settings and
+authentication behavior during rehearsal, without weakening authentication.
+Review the 16, 17, and 18 migration notes for SQL, extension, locale, and client
+behavior changes, including PostgreSQL 18 `COPY` handling; test anything used by
+the application or its maintenance scripts.
+
+### Deployment strategy
+
+Prepare a reviewed compatibility change before any server cutover:
+
+- In all three Compose files, provide environment-selectable image, named volume
+  name, and container mount path, defaulting to the current
+  `postgres:15-alpine`, current 15 volume, and `/var/lib/postgresql/data`. Name
+  the variables consistently and make the 18 choice a complete triplet: a tested
+  pinned PostgreSQL 18 image/digest, a **new** environment-specific volume name,
+  and `/var/lib/postgresql`.
+- For example, use the existing `postgres_data` Compose volume key with a
+  configurable `name`, and parameterize the target of its service mount. Retain
+  Compose service name `postgres`, network aliases, health checks, database
+  credentials, port exposure, and the project init script mount. The normal
+  application container must not initialize a fresh empty database at cutover:
+  pre-create, restore, and verify the selected 18 volume first.
+- Validate the triplet for the local override and each server's actual
+  `--env-file`. Resolve Compose configuration privately without printing
+  interpolated secrets. Prove an environment with no overrides continues to use
+  15 and its existing volume, and that 18 overrides use only the intended new
+  volume. Implement and test a preflight guard for deployment workflows and
+  documented startup commands that rejects partial or mismatched triplets;
+  Compose interpolation alone does not enforce this invariant. Direct Compose
+  invocations bypassing that guard must not be used for cutovers.
+- Land this backward-compatible preparation separately; coordinate releases and
+  deployment permissions so no unattended workflow or operator can pull or
+  deploy a different change during a cutover. Do not merge the tag-only PRs.
+  After all three environments are upgraded and verified, land a separate
+  reviewed change setting safe 18 defaults and the correct mount. Close both
+  PostgreSQL 19 PRs without merging after the 18 upgrade is complete; do not
+  close them merely because this document exists.
+
+This deployment strategy is a proposal to review, not a promise of zero
+downtime. Runtime overrides must persist on each host across the workflow's
+`git pull` and be available to both `compose run` and `compose up`. After
+production succeeds, verify all default and override combinations explicitly,
+including fresh installs and rollback.
+
+## 2. Preparation and Rehearsal
+
+**Files involved:** `docker-compose.yml`, `docker-compose.override.yml`,
+`docker/docker-compose.test.yml`, `docker/docker-compose.prod.yml`,
+`.github/workflows/deploy-test.yml`, `.github/workflows/deploy-prod.yml`,
+`scripts/backup-{test-server,prod}-db.sh`, `scripts/restore-test-server-db.sh`,
+and `docs/test-server-backup-and-restore.md`. Update directly affected setup and
+recovery documentation as part of the execution change; do not store generated
+secrets or dumps in the repository.
+
+- [ ] Recheck Keycloak/Prisma support, 15-to-18 migration notes for each
+      intervening major version, current PR status, and image availability.
+      Record the exact 18 Alpine patch/digest and architecture after testing. If
+      support for the deployed versions cannot be confirmed, stop and report the
+      gap before either server cutover.
+- [ ] Recheck PuTTY MCP connectivity, saved session host identity, and Pageant
+      authentication; perform only read-only inventory initially. Stop if
+      session or host identity differs from the owner's specification.
+- [ ] Read-only inventory on each host: actual deployment commit, image digest,
+      database server version, Compose and override sources, Docker mount and
+      volume names, all databases and owners, sizes, roles and memberships,
+      extensions, locale/encoding, database grants, non-default settings,
+      replication/tablespaces, active clients, disk capacity, and backup job
+      schedule and retention. Record metadata only, not password hashes or data.
+      Confirm the actual Docker daemon; on shared machines coordinate with other
+      users and do not stop unrelated processes.
+- [ ] Calculate space for the retained 15 volume, new 18 volume, dumps, a
+      separate rehearsal restore, and headroom on each actual backing
+      filesystem. Measure dump/restore times in rehearsal. Block if space,
+      maintenance window, tested off-host backup, or recovery point is
+      insufficient.
+- [ ] Implement and test the backwards-compatible Compose triplets above. Run
+      `docker compose config` checks privately for default and 18 combinations,
+      and establish that normal workflows keep an unconverted server on 15.
+      Confirm future deploys preserve the selected 18 volume and do not
+      reinitialize it. Review workflow behavior for running migrations before
+      the `up` step. No production tag or workflow dispatch yet.
+- [ ] Create and test a repeatable, strictly failing migration procedure in an
+      isolated local network/container and new volume. Use a securely provided
+      connection credential; do not put it in command arguments or logs. Capture
+      globals and every user database with the 18 tools, checksums, exit status,
+      and `pg_restore --list` validation. Restore globals and archives into a
+      target with the distinct bootstrap role. Ensure the original
+      role/passwords, ownership, grants, database creation settings, extensions,
+      and `_prisma_migrations` history survive.
+- [ ] Inject a failed SQL statement and a bad archive/checksum in the isolated
+      rehearsal: the run must stop nonzero and never report success. Verify
+      missing roles, duplicate bootstrap roles, unavailable locale/extensions,
+      or insufficient space also stop before cutover.
+- [ ] Compare source/target user database list and owners, schema and extension
+      inventory, migration records, selected app and Keycloak table counts,
+      sequence values, and representative rows without exposing personal data.
+      Record the comparison method and baseline for use on each host.
+- [ ] Prove the restored 18 cluster survives container recreation with the named
+      volume, validate authentication from the app and Keycloak, and rehearse
+      rollback to the untouched 15 volume **before any 18 writes**. Run targeted
+      application/Keycloak functional tests and `ANALYZE` on the restored
+      databases. Confirm the normal backup procedure works on 18 and its output
+      can be restored in an isolated 18 instance.
+
+## 3. Local Development Cutover
+
+- [ ] Confirm the local Docker daemon and identify all active clients, including
+      development servers, test runners, and the `angrybirdman_test` database.
+      Notify/coordinate with other users of the shared environment. Schedule a
+      local write freeze; preserve all three observed user databases and any
+      additional databases found at execution.
+- [ ] With all writers stopped, capture fresh 18-client globals and per-database
+      dumps from the 15 server, checksum them, verify archive readability, and
+      retain a protected copy outside the database volume. Take supplementary
+      normal app/Keycloak backups if useful. Keep the 15 image and volume.
+- [ ] Restore to the isolated, uniquely named 18 volume; perform all metadata,
+      count, sequence, role, and schema comparisons from section 2. Fail closed
+      on any restore error or missing database. Do not start the production
+      service against an empty/unverified volume.
+- [ ] Switch only local Compose to the complete 18 triplet, restart the
+      database, and confirm `SHOW server_version`, actual mount source, and
+      health. Restart Keycloak and development services. Recreate PostgreSQL
+      once and confirm all databases and representative records persist.
+- [ ] Verify login/logout and admin access, Keycloak realm/users, representative
+      read and authenticated write flows, API health, Prisma migration status,
+      and targeted automated tests. Run tests only against a verified disposable
+      test database; API tests may clean tables. Verify the app database is
+      never the test target. Confirm backup and isolated 18 restore.
+- [ ] Record results and the last safe rollback point. Stop on any failure; do
+      not begin test-server cutover until local validation passes.
+
+## 4. Test Server Cutover
+
+- [ ] Re-inventory `betterthanpi` using PuTTY and reconcile actual deployed
+      Compose, environment, runner, databases, backups, volumes, clients, and
+      free space. Verify the test tag points to the intended commit but account
+      for the workflow's separate `git pull origin main`. Require confirmed
+      vendor support and an owner-approved test maintenance window.
+- [ ] Rehearse using a protected recent test backup in an isolated 18 target on
+      the test host, without connecting it to live services. Confirm all
+      metadata/functional checks, timing, rollback, and 18 backup/restore.
+- [ ] Block workflows, manual deploys, backup jobs and external clients for the
+      maintenance window; stop API and Keycloak writers and drain existing
+      sessions, leaving only authorized administrative access to PostgreSQL.
+      Confirm no remaining writes. Capture fresh final globals and **all** user
+      database archives, checksums, and secure off-host copies. Restore these
+      exact final archives to the new isolated 18 volume.
+- [ ] Compare final source and target inventories and counts while frozen. Stop
+      the 15 PostgreSQL container without deleting its volume, opt the test host
+      into the complete 18 triplet, and start the restored volume as Compose
+      service `postgres`. Verify actual version, volume/mount, and readiness
+      before bringing Keycloak and API back.
+- [ ] Verify Keycloak discovery and login at `http://192.168.0.70:8000`,
+      realm/user preservation, logout and admin access; validate app health,
+      representative clan/battle reads, an authorized test write, and Prisma
+      migration status. Recreate PostgreSQL and prove persistence. Trigger the
+      approved `test-YYYY-MM-DD.#` deployment and verify workflow status, image
+      SHA, 18 version, unchanged volume, app/auth flows, and a new backup with
+      an isolated restore. Avoid destructive tests against real test data.
+- [ ] Resume scheduled jobs and deployments only after verification. Record
+      observed outage, exact rollback boundary, and any issues. Obtain the
+      owner's explicit production go/no-go after reporting test results.
+
+## 5. Production Cutover
+
+- [ ] Re-inventory `www.angrybirdman.org` via the specified PuTTY session,
+      reconcile `/opt/angrybirdman` with the deployed state, and verify
+      versions, volume, actual database names, backups, cron, writable clients,
+      available capacity, and image digests. Recheck vendor support for the
+      versions actually deployed before the cutover.
+- [ ] Schedule and announce a maintenance window based on measured test timing
+      plus margin. Confirm a tested, protected off-host backup and recovery
+      procedure. Rehearse a recent **production** backup only on a securely
+      isolated production-side 18 target, never on test/local or a public port;
+      destroy nothing and stop if confidentiality or storage cannot be assured.
+- [ ] Block competing deployments, scheduled tasks, and external writers. Stop
+      app and Keycloak writers, drain sessions, and capture fresh final globals
+      plus all databases using the same tested procedure. Verify checksums,
+      archive readability, independent secure copy, and restore the exact final
+      dumps to the isolated 18 volume. Compare inventory, roles/ACLs,
+      migrations, counts, and sequences while writes are frozen.
+- [ ] Keep the 15 volume untouched. Stop its container, persist the complete
+      production 18 triplet, and start the restored volume through the normal
+      `postgres` service. Confirm `server_version`, persistent mount, and
+      readiness before starting Keycloak and API.
+- [ ] Verify `https://www.angrybirdman.org/health`, Keycloak discovery and login
+      through `https://www.angrybirdman.org:8443`, realm/admin access, logout,
+      clan/battle reads, and an owner-approved reversible write. Check Prisma
+      migration status, service logs and health, and PostgreSQL `ANALYZE`.
+      Recreate PostgreSQL and recheck persistence. Trigger the approved
+      `prod-YYYY-MM-DD.#` deployment and verify workflow success, actual version
+      and volume, production URLs, and end-to-end auth.
+- [ ] Run and verify the normal production backup and restore it to a secure
+      isolated 18 target; ensure backup scheduling and monitoring resume.
+      Observe the stack for the agreed interval. Keep the old 15 volume and
+      backups until the owner authorizes a later retention/cleanup decision.
+
+## 6. Failure and Rollback
+
+1. **Before 18 accepts application or Keycloak writes:** keep traffic and
+   writers stopped; stop the 18 container, restore the complete 15 triplet and
+   previous deployment config, start PostgreSQL 15 against the untouched 15
+   volume, then restore Keycloak and app services. Verify version, mounts,
+   login, API and representative data before ending maintenance. Investigate
+   without deleting either volume.
+2. **After 18 accepts writes:** stop traffic and writers. The old 15 volume
+   lacks all 18-era changes, including possible Keycloak session updates. Record
+   the exact cutoff and assess affected writes. Do not simply switch back or use
+   an 18 dump as a 15 restore. Obtain the owner's explicit decision on
+   acceptable loss, or design and rehearse a reverse export/reconciliation
+   procedure separately. Never silently discard accepted data.
+3. If any dump, restore, checksum, validation, deployment, or authentication
+   check fails, stop that phase, retain diagnostics securely, and do not advance
+   to the next environment. Do not delete the previous volume as a way to force
+   startup.
+
+## 7. Completion
+
+- [ ] Review and land safe PostgreSQL 18 defaults only after all three
+      environments have passed, including a clean-install check and ordinary tag
+      deployment. Verify retained rollback overrides remain usable.
+- [ ] Update deployment, backup/restore, and development documentation to match
+      actual image, mount, volume and recovery procedures. Address legacy
+      restore-script false success before recommending it for recovery.
+- [ ] Once the PostgreSQL 18 upgrade is complete and the reviewed replacement is
+      merged, close PR #25 and PR #26 **without merging either PR**. Report
+      version/digest, databases preserved, completed checks, backup locations
+      (not contents), maintenance timing, rollback cutoff, and remaining risks.
