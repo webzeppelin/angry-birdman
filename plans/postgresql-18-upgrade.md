@@ -312,7 +312,7 @@ test-server maintenance window.
 
 ## 4. Test Server Cutover
 
-- [ ] Re-inventory `betterthanpi` using PuTTY and reconcile actual deployed
+- [x] Re-inventory `betterthanpi` using PuTTY and reconcile actual deployed
       Compose, environment, runner, databases, backups, volumes, clients, and
       free space. Verify the test tag points to the intended commit but account
       for the workflow's separate `git pull origin main`. Require confirmed
@@ -326,7 +326,7 @@ test-server maintenance window.
       Confirm no remaining writes. Capture fresh final globals and **all** user
       database archives, checksums, and secure off-host copies. Restore these
       exact final archives to the new isolated 18 volume.
-- [ ] Compare final source and target inventories and counts while frozen. Stop
+- [x] Compare final source and target inventories and counts while frozen. Stop
       the 15 PostgreSQL container without deleting its volume, opt the test host
       into the complete 18 triplet, and start the restored volume as Compose
       service `postgres`. Verify actual version, volume/mount, and readiness
@@ -383,6 +383,53 @@ For deployment checks during the upgrade, set the repository Actions variable
 `POSTGRES_UPGRADE_PRESERVE_IMAGES` to `true`. The test workflow then skips its
 image cleanup step, preserving old images for recovery. Clear the variable only
 after the upgrade's image-retention constraint no longer applies.
+
+On 2026-12-08 the test server was cut over to PostgreSQL 18.7 using
+`postgres:18.7-alpine3.25@sha256:28d7b78a525431923d3d0131e6c35b0daea76c6f05d764fecfadc72f6203e607`
+and `angrybirdman-test-postgres-data-pg18:/var/lib/postgresql`. The original
+`angrybirdman-test-postgres-data` volume and PostgreSQL 15 image remain.
+`angrybirdman_test` and `keycloak_test` were restored along with globals; the
+frozen source and restored target matched database and role metadata, table
+counts, sequence values, and all-table row fingerprints.
+
+The off-host rehearsal archive and final archive are in the private, ignored
+`backups/test-postgresql-18-20261208` directory. Both were checksummed; the
+off-host rehearsal archive was transferred back and restored on the test host.
+The isolated rehearsal verified authentication, metadata, persistence, API and
+Keycloak health, admin login/logout, a PostgreSQL 18 backup/restore, and a
+PostgreSQL 15 restore. Its only live-source fingerprint difference was the
+actively changing Keycloak JGroups heartbeat table. The final frozen snapshot
+matched that table too. The temporary bootstrap role was locked with no password
+after proving original administrator access.
+
+Writers were frozen at 22:28:28 CST and the PG18 write boundary was 22:29:42
+CST. Application health returned HTTP 200 before 22:30:43 CST, bounding the
+observed outage to under 2 minutes 15 seconds. Before accepting writes, the
+actual Compose service was switched back to the untouched 15 volume and then
+forward again, with both databases verified at each step. The PG15 volume is now
+stale: returning to it would lose PG18-era writes and requires the separate
+decision described in section 6.
+
+The original test backup script hung under the new SCRAM local authentication.
+It was fixed to use the container's existing credential without a password
+argument, with regression tests and an explicit failure on missing credentials.
+New post-cutover and post-deployment backups were checksummed and restored into
+isolated PG18 databases; the failed partial backup was retained with an
+`.incomplete` suffix. The original backup cron was restored exactly.
+
+Ruling: the approved tag's post-cutover rerun was cancelled before deployment
+because its workflow deletes old images. A guarded `workflow_dispatch` from the
+same working branch instead deployed commit
+`e622135192d7959a900c199fca2cb3f20aafad6d` successfully with image cleanup
+skipped. The tag `test-2026-12-08.2` remains at the earlier commit; application
+images are pinned to the dispatch commit. If the workflow-dispatch path differs
+from a future tag deployment, the latter still needs its own verification while
+image retention is enabled.
+
+Post-deployment service health, Keycloak discovery and admin login/logout,
+public clan/battle reads, and Prisma migration status passed. Manual
+owner/admin/superadmin application login and an authorized application write
+remain for the owner to validate. No production go/no-go has been given.
 
 ## 5. Production Cutover
 
