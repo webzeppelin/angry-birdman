@@ -342,6 +342,23 @@ test-server maintenance window.
       observed outage, exact rollback boundary, and any issues. Obtain the
       owner's explicit production go/no-go after reporting test results.
 
+Test cutover preflight, 2026-12-08: `betterthanpi` is still running PostgreSQL
+15.17 with `angrybirdman_test` and `keycloak_test` on
+`angrybirdman-test-postgres-data`. Its deployed commit is
+`4fd9946dfeb1104918439adde4b7a4e55353fe4b`; its Compose file lacks the
+selectable PostgreSQL triplet and its triplet guard is absent. GitHub `main` at
+`e4317b3f50b76da30a30d2f61842297c2f45b55e` also lacks the selectable test
+volume. Since the test deployment workflow pulls `main`, the compatibility
+preparation must be reviewed and landed there before cutover. No merge or
+deployment was performed.
+
+The host reported 94 GiB free on the Docker backing filesystem, a 02:00 daily
+backup schedule, and idle JDBC database connections. The deployed API contains
+Prisma 7.10.1 and Keycloak is 26.8.2; the current vendor support lists include
+PostgreSQL 18. These observations do not replace the remaining inventory, tested
+off-host backup, rehearsal, deployment freeze, or final checks. No database or
+service was changed; all test cutover items remain open.
+
 ## 5. Production Cutover
 
 - [ ] Re-inventory `www.angrybirdman.org` via the specified PuTTY session,
