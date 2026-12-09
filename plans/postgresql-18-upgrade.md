@@ -359,6 +359,14 @@ PostgreSQL 18. These observations do not replace the remaining inventory, tested
 off-host backup, rehearsal, deployment freeze, or final checks. No database or
 service was changed; all test cutover items remain open.
 
+The `test-2026-12-08.1` deployment failed before reaching the server: the
+frontend image build selected Vite's deprecated esbuild minifier without the
+esbuild dependency. The Vite configuration now selects its default minifier; the
+frontend builder image was reproduced failing before the change and passed after
+it. The original tag remains at the failed commit. The test server remains on
+PostgreSQL 15; a successful deployment and the remaining cutover prerequisites
+are still required.
+
 ## 5. Production Cutover
 
 - [ ] Re-inventory `www.angrybirdman.org` via the specified PuTTY session,

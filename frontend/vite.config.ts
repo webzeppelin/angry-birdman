@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       sourcemap: mode !== 'production',
-      minify: mode === 'production' ? 'esbuild' : false,
+      minify: mode === 'production',
     },
     define: {
       // Make APP_VERSION available at build time
