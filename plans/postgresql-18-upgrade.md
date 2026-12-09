@@ -282,11 +282,14 @@ secrets or dumps in the repository.
       database, and confirm `SHOW server_version`, actual mount source, and
       health. Restart Keycloak and development services. Recreate PostgreSQL
       once and confirm all databases and representative records persist.
-- [ ] Verify login/logout and admin access, Keycloak realm/users, representative
-      read and authenticated write flows, API health, Prisma migration status,
-      and targeted automated tests. Run tests only against a verified disposable
-      test database; API tests may clean tables. Verify the app database is
-      never the test target. Confirm backup and isolated 18 restore.
+- [x] Verify owner, admin, and superadmin login, Keycloak realm/users,
+      representative report reads and authenticated battle writes, API health,
+      Prisma migration status, and targeted automated tests. Run tests only
+      against a verified disposable test database; API tests may clean tables.
+      Verify the app database is never the test target. Confirm backup and
+      isolated 18 restore.
+- [ ] Confirm manual logout; automated logout tests passed, but the owner has
+      not specifically reported a manual logout check.
 - [x] Record results and the last safe rollback point. Stop on any failure; do
       not begin test-server cutover until local validation passes.
 
@@ -299,11 +302,14 @@ leaked one scheduler-generated battle and date update into the app database;
 both were restored from the protected final snapshot, and post-recovery row and
 sequence comparisons match that snapshot. The test setup now pins both database
 URLs to the disposable test database, with a regression assertion for the
-development-mode scheduler case. The API/frontend processes are not running.
-Starting the API in development runs an initial scheduler check, so the owner
-should account for that expected write during manual validation. Owner manual
-login/logout, admin access, and representative read/write validation remain
-pending; do not begin §4 until the owner confirms them.
+development-mode scheduler case. On 2026-12-08 the owner confirmed owner, admin,
+and superadmin login, creation of a battle, and viewing reports. API health and
+database readiness returned HTTP 200 in an in-process check with the scheduler
+disabled; Prisma migration status remained current. Manual logout has not been
+confirmed. The isolated rehearsal container is stopped; its volume is retained.
+The 15 volume predates the owner's new battle, so reverting to it would lose
+subsequent writes. Do not begin §4 without a separately approved test-server
+maintenance window and completion of the local validation gate.
 
 ## 4. Test Server Cutover
 
