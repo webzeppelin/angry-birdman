@@ -20,7 +20,7 @@
     "build:frontend": "npm run build --workspace=frontend",
     "build:all": "./scripts/build-all.sh",
     "test": "npm run test:postgres-config && npm run test --workspaces --if-present",
-    "test:postgres-config": "bash scripts/tests/validate-postgres-triplet.test.sh",
+    "test:postgres-config": "bash scripts/tests/validate-postgres-triplet.test.sh && bash scripts/tests/backup-test-server-db.test.sh",
     "test:watch": "npm run test:watch --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "lint": "eslint . --ext .ts,.tsx,.js,.jsx",

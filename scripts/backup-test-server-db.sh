@@ -120,8 +120,8 @@ APP_BACKUP_PATH="${BACKUP_DIR}/${APP_BACKUP}"
 
 log "Backing up application database: $APP_DB"
 if docker compose -f docker/docker-compose.test.yml exec -T postgres \
-  pg_dump -U "${POSTGRES_USER}" -d "$APP_DB" --clean --if-exists \
-  2>/dev/null | gzip > "$APP_BACKUP_PATH"; then
+  sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; exec pg_dump --no-password -U "$POSTGRES_USER" -d "$1" --clean --if-exists' sh "$APP_DB" \
+  | gzip > "$APP_BACKUP_PATH"; then
   
   # Calculate checksum
   sha256sum "$APP_BACKUP_PATH" | awk '{print $1 "  " $2}' > "${APP_BACKUP_PATH}.sha256"
@@ -139,8 +139,8 @@ KC_BACKUP_PATH="${BACKUP_DIR}/${KC_BACKUP}"
 
 log "Backing up Keycloak database: $KC_DB"
 if docker compose -f docker/docker-compose.test.yml exec -T postgres \
-  pg_dump -U "${POSTGRES_USER}" -d "$KC_DB" --clean --if-exists \
-  2>/dev/null | gzip > "$KC_BACKUP_PATH"; then
+  sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; exec pg_dump --no-password -U "$POSTGRES_USER" -d "$1" --clean --if-exists' sh "$KC_DB" \
+  | gzip > "$KC_BACKUP_PATH"; then
   
   # Calculate checksum
   sha256sum "$KC_BACKUP_PATH" | awk '{print $1 "  " $2}' > "${KC_BACKUP_PATH}.sha256"
