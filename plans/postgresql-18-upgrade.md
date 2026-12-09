@@ -288,8 +288,7 @@ secrets or dumps in the repository.
       against a verified disposable test database; API tests may clean tables.
       Verify the app database is never the test target. Confirm backup and
       isolated 18 restore.
-- [ ] Confirm manual logout; automated logout tests passed, but the owner has
-      not specifically reported a manual logout check.
+- [x] Confirm manual logout; the owner also verified logout manually.
 - [x] Record results and the last safe rollback point. Stop on any failure; do
       not begin test-server cutover until local validation passes.
 
@@ -303,13 +302,13 @@ both were restored from the protected final snapshot, and post-recovery row and
 sequence comparisons match that snapshot. The test setup now pins both database
 URLs to the disposable test database, with a regression assertion for the
 development-mode scheduler case. On 2026-12-08 the owner confirmed owner, admin,
-and superadmin login, creation of a battle, and viewing reports. API health and
-database readiness returned HTTP 200 in an in-process check with the scheduler
-disabled; Prisma migration status remained current. Manual logout has not been
-confirmed. The isolated rehearsal container is stopped; its volume is retained.
-The 15 volume predates the owner's new battle, so reverting to it would lose
-subsequent writes. Do not begin §4 without a separately approved test-server
-maintenance window and completion of the local validation gate.
+and superadmin login, logout, creation of a battle, and viewing reports. API
+health and database readiness returned HTTP 200 in an in-process check with the
+scheduler disabled; Prisma migration status remained current. The isolated
+rehearsal container is stopped; its volume is retained. The 15 volume predates
+the owner's new battle, so reverting to it would lose subsequent writes. Local
+validation is complete; do not begin §4 without a separately approved
+test-server maintenance window.
 
 ## 4. Test Server Cutover
 
