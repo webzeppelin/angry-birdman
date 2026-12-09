@@ -367,6 +367,18 @@ it. The original tag remains at the failed commit. The test server remains on
 PostgreSQL 15; a successful deployment and the remaining cutover prerequisites
 are still required.
 
+On 2026-12-08, `test-2026-12-08.2` deployed commit
+`cba4b806f0cf636d710011104a05f027bbe3c857` successfully. The test stack was
+healthy, its HTTP health check returned 200, and the PostgreSQL 15 triplet guard
+passed. PostgreSQL remained at 15.17 on the original test volume.
+
+The cutover remains blocked: a tested, protected off-host backup destination was
+not established. The scheduled backups found on the host are on the same
+filesystem as Docker and contain only the two configured databases, not cluster
+globals. A protected off-host recovery copy and isolated test-host rehearsal
+must be verified before freezing writers or switching volumes. No cutover was
+performed.
+
 ## 5. Production Cutover
 
 - [ ] Re-inventory `www.angrybirdman.org` via the specified PuTTY session,
