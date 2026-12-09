@@ -216,6 +216,7 @@ jobs:
           fi
 
       - name: Clean up old images
+        if: ${{ vars.POSTGRES_UPGRADE_PRESERVE_IMAGES != 'true' }}
         run: |
           # Remove old SHA-tagged versions of our app images that are no longer in use.
           # Docker will refuse to remove images referenced by running containers, so this is safe.

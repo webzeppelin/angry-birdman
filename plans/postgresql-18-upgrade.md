@@ -379,6 +379,11 @@ globals. A protected off-host recovery copy and isolated test-host rehearsal
 must be verified before freezing writers or switching volumes. No cutover was
 performed.
 
+For deployment checks during the upgrade, set the repository Actions variable
+`POSTGRES_UPGRADE_PRESERVE_IMAGES` to `true`. The test workflow then skips its
+image cleanup step, preserving old images for recovery. Clear the variable only
+after the upgrade's image-retention constraint no longer applies.
+
 ## 5. Production Cutover
 
 - [ ] Re-inventory `www.angrybirdman.org` via the specified PuTTY session,
