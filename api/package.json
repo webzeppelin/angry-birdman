@@ -20,7 +20,7 @@
   "dependencies": {
     "@angrybirdman/common": "*",
     "@angrybirdman/database": "*",
-    "@fastify/cookie": "^11.0.2",
+    "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.0.2",
     "@fastify/jwt": "^10.2.9",
