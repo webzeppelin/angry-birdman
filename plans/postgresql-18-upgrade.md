@@ -379,10 +379,9 @@ must be verified before freezing writers or switching volumes. No cutover was
 performed.
 
 For deployment checks during the upgrade, set the repository Actions variable
-`POSTGRES_UPGRADE_PRESERVE_IMAGES` to `true`. The test workflow then skips its
-image cleanup step, preserving old images for recovery. The production workflow
-must also honor this setting before it is deployed. Clear the variable only
-after the upgrade's image-retention constraint no longer applies.
+`POSTGRES_UPGRADE_PRESERVE_IMAGES` to `true`. The test and production workflows
+then skip image cleanup, preserving old images for recovery. Clear the variable
+only after the upgrade's image-retention constraint no longer applies.
 
 On 2026-12-08 the test server was cut over to PostgreSQL 18.7 using
 `postgres:18.7-alpine3.25@sha256:28d7b78a525431923d3d0131e6c35b0daea76c6f05d764fecfadc72f6203e607`
@@ -468,17 +467,18 @@ the tag-deployment validation, was completed.
 
 Production status, 2026-12-12: the owner reports that the PostgreSQL 18 cutover
 is complete and that they and others have verified that the deployed system is
-working correctly. A normal production tag deployment has not yet been verified.
-The production workflow on `main` currently removes old application images and
-prunes dangling images without honoring `POSTGRES_UPGRADE_PRESERVE_IMAGES`;
-correct that before triggering a deployment while the image-retention constraint
-applies. The owner's operational confirmation does not document the individual
-backup, restore, timing, and inventory details in the checklist above.
+working correctly. The owner's operational confirmation does not document the
+individual backup, restore, timing, and inventory details in the checklist
+above.
 
-Follow-up work on the development branch adds the production image-retention
-guard and hardens the test restore script. These changes are not yet merged or
-deployed. The normal production deployment, clean-install verification, and
-reviewed PostgreSQL 18 defaults remain outstanding.
+The `prod-2026-12-12.1` deployment started the services successfully but
+reported a false failure because its status check expected `running` in Compose
+table output. The corrected `prod-2026-12-12.2` deployment of commit `df8eb76`
+completed successfully. All six services were healthy, the API health and
+Keycloak discovery endpoints returned HTTP 200, no Prisma migrations were
+pending, and image cleanup was skipped. PostgreSQL remained at 18.7 on
+`angrybirdman-prod-postgres-data-pg18:/var/lib/postgresql`. Clean-install
+verification and reviewed PostgreSQL 18 defaults remain outstanding.
 
 ## 6. Failure and Rollback
 
