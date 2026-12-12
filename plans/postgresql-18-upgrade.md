@@ -488,11 +488,13 @@ Additional cutover evidence recovered from the 2026-12-09 execution record:
 production started at PostgreSQL 15.17 with the application and Keycloak
 databases. An off-host, checksummed backup was restored into an isolated
 PostgreSQL 18.7 rehearsal target, and the original administrator authenticated
-with SCRAM. The frozen final restore matched 32 application tables and 202
-Keycloak tables, sequence state, database owners and ACLs, roles, and
-extensions. After cutover, normal application and Keycloak backups were restored
-in an isolated 18.7 target with SQL errors treated as failures; the production
-deployment workflow was re-enabled.
+with SCRAM. The execution summary reported that the frozen final restore matched
+application and Keycloak tables, sequence state, database owners and ACLs,
+roles, and extensions. Its historical table counts, 32 and 202, do not match the
+respective current inventories of 16 and 101; the original counts could not be
+independently reconciled. After cutover, normal application and Keycloak backups
+were restored in an isolated 18.7 target with SQL errors treated as failures;
+the production deployment workflow was re-enabled.
 
 Protected off-host copies are in `backups/prod-postgresql-18-20261209/`,
 `backups/prod-postgresql-18-20261209-final/`, and
@@ -503,11 +505,40 @@ not substitutes for cluster-global backups.
 
 The exact production maintenance duration and 18 write-acceptance time were not
 recovered from the available record; the 15 volume became stale when 18 accepted
-writes. Current backup scheduling and monitoring could not be independently
-rechecked on 2026-12-12 because the PuTTY MCP connection was unavailable. The
-public health and Keycloak discovery endpoints returned HTTP 200 that day.
-Verify the backup schedule, latest backup, monitoring and an isolated restore
-when server access is available; do not infer them from the endpoint checks.
+writes.
+
+On 2026-12-12, a subsequent production check confirmed that cron was active and
+scheduled the production backup for 02:00 UTC daily. The backup log recorded
+success at 02:00:06 UTC; both database archives from that run passed their
+SHA-256 checks. Both were restored with `ON_ERROR_STOP` on a separate,
+network-isolated PostgreSQL 18.7 instance on the production host. The restored
+application and Keycloak table inventories matched the live inventories (16 and
+101 tables), and three Prisma migration records were present. This does not
+compare changing live row contents to the earlier backup.
+
+The production backup job previously used its default 30-day retention; two
+backups were already older than 29 days and could have been removed at the next
+run. To honor the retention hold, the job's schedule was preserved and its
+invocation was changed to `--keep 36500`. The original and installed crontabs
+are stored privately under `/opt/angrybirdman/backups/pg18-retention-20261212/`.
+This is a temporary retention extension, not a replacement for the owner's
+eventual policy.
+
+After verification, all six production services reported healthy, and the public
+health and Keycloak discovery endpoints returned HTTP 200. These Docker health
+checks do not prove that independent alerting is configured. No local monitoring
+agent or monitoring-related service-account cron entry was visible, and the
+host's AWS credentials were denied access to list CloudWatch alarms. An
+authorized operator must separately confirm the intended alerting or document
+its absence.
+
+The verification container and volume `angrybirdman-prod-pg18-verify-20261212`
+are retained; the container is stopped, network-isolated, and has no published
+ports. Its volume contains production data. The earlier isolated rehearsal
+containers `angrybirdman-prod-pg18-rehearsal` and
+`angrybirdman-prod-pg18-backup-restore` were also left untouched; both were
+still running without network access. Include these containers and their
+associated volumes in the owner's later cleanup decision.
 
 ## 6. Failure and Rollback
 
@@ -530,9 +561,8 @@ when server access is available; do not infer them from the endpoint checks.
 
 ## 7. Completion
 
-Completion of the defaults change is effective when the change containing this
-section is merged into `main`. The operational verification gap below remains
-open independently of the code change and the later owner retention decision.
+The defaults change was merged into `main` in PR #48. The independent alerting
+verification below remains open separately from the later retention decision.
 
 - [x] Review and, on merge, land safe PostgreSQL 18 defaults following owner
       validation, a clean-install check and ordinary tag deployment. Verify
@@ -544,8 +574,12 @@ open independently of the code change and the later owner retention decision.
       locations (not contents), the known rollback boundary, and remaining
       risks. Exact production timing is unavailable as noted in section 5. PR
       #25 and PR #26 have already been closed without merging.
-- [ ] When production server access is restored, verify the current backup
-      schedule, recent backup, monitoring, and an isolated restore.
+- [x] Verify the production backup schedule, recent backup, Docker health
+      checks, and an isolated restore.
+- [ ] Confirm the intended independent production alerts, or document their
+      absence, using an account authorized to inspect the monitoring system.
+- [ ] Check the test server's current backup retention when access is restored;
+      the saved test-host session timed out on 2026-12-12.
 
 Completion validation, 2026-12-12: the normal production tag deployment
 `prod-2026-12-12.2` succeeded. The pinned PostgreSQL 18 image is
@@ -567,11 +601,14 @@ volumes, backups, or images, and do not clear
 specific cleanup.** In particular, never run `docker compose down -v`, a volume
 prune, or `npm run docker:clean` as upgrade cleanup. The image-retention
 variable is currently `true`; clearing it allows later test and production
-deployments to perform their normal image cleanup.
+deployments to perform their normal image cleanup. It does not control backup
+retention. Production's scheduled backup currently has the temporary
+`--keep 36500` extension recorded in section 5; test-server retention has not
+yet been rechecked.
 
-The backup and monitoring verification above should be completed when server
-access is available; it does not require waiting for a cleanup decision. After
-several days, when the owner is satisfied with operation:
+The independent alerting verification above does not require waiting for a
+cleanup decision. After several days, when the owner is satisfied with
+operation:
 
 1. Recheck production and test backup schedules and monitoring, recent
    successful backups, protected off-host copies, and a recent isolated restore
@@ -588,3 +625,8 @@ several days, when the owner is satisfied with operation:
    recognizing that the next deployments may delete old images. Explicit 18
    triplets should remain in place while the corresponding 15 volumes remain;
    the startup guard intentionally requires them when an old volume exists.
+5. Choose the production backup retention policy and update only the backup cron
+   entry. Compare the current crontab with the privately retained original and
+   hold versions first; do not blindly replace the whole crontab and discard
+   unrelated later changes. Verify the schedule, retention option, and next
+   backup afterward.
