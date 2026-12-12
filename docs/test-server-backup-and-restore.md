@@ -3,6 +3,13 @@
 This guide covers backing up and restoring databases on the Angry Birdman test
 server deployment.
 
+The test server uses PostgreSQL 18 and its `-pg18` volume. These scripts back up
+the application and Keycloak databases, not cluster-global roles or every
+possible database. Protect copies off-host and periodically verify restores in
+an isolated PostgreSQL 18 instance. See the
+[upgrade plan](../plans/postgresql-18-upgrade.md) for the retained migration
+archives and rollback limitations.
+
 ## Overview
 
 The test server runs two PostgreSQL databases that require regular backups:

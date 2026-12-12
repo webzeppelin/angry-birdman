@@ -153,9 +153,10 @@ include:
 - **Valkey** (port 6379) - Cache and session storage
 
 Before starting services, the command validates the PostgreSQL image, data
-volume, and mount together. Keep the three PostgreSQL settings in `.env`
-consistent; the example values retain PostgreSQL 15 until an environment is
-explicitly upgraded.
+volume, and mount together. Fresh installations default to PostgreSQL 18.
+Existing PostgreSQL 15 data must be migrated; do not switch images alone. See
+the [Docker guide](../docker/README.md#postgresql-version-and-recovery) for
+triplets and recovery precautions.
 
 **Wait for services to be healthy** (about 30-60 seconds):
 

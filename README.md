@@ -197,8 +197,10 @@ npm run dev
 Access the application at http://localhost:3000
 
 `npm run docker:up` validates the PostgreSQL image, data volume, and mount as a
-complete triplet before starting services. The example environment keeps the
-PostgreSQL 15 defaults; do not change only one of these values.
+complete triplet before starting services. Fresh installations default to
+PostgreSQL 18. Existing PostgreSQL 15 installations require migration, not just
+a configuration change; see the
+[Docker guide](docker/README.md#postgresql-version-and-recovery).
 
 **Note**: You'll need to get the `KEYCLOAK_ADMIN_CLIENT_SECRET` from the
 Keycloak admin console and add it to your `.env` file. See the

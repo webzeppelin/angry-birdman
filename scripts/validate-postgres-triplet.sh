@@ -68,6 +68,14 @@ if ((provided_count != 0 && provided_count != 3)); then
   error "POSTGRES_IMAGE, POSTGRES_VOLUME_NAME, and POSTGRES_DATA_MOUNT must be set together for $environment"
 fi
 
+if ((provided_count == 0)); then
+  volumes="$(docker volume ls --format '{{.Name}}')" ||
+    error "cannot inspect Docker volumes for $environment"
+  if grep -Fxq -- "$default_volume" <<<"$volumes"; then
+    error "retained PostgreSQL 15 volume detected; explicitly select a verified complete PostgreSQL triplet for $environment"
+  fi
+fi
+
 resolved="$("${compose_command[@]}" config --format json |
   jq -er '
     [

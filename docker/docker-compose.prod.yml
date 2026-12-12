@@ -1,7 +1,7 @@
 services:
   # PostgreSQL - Primary database
   postgres:
-    image: ${POSTGRES_IMAGE:-postgres:15-alpine}
+    image: ${POSTGRES_IMAGE:-postgres:18.7-alpine3.25@sha256:28d7b78a525431923d3d0131e6c35b0daea76c6f05d764fecfadc72f6203e607}
     container_name: angrybirdman-prod-postgres
     restart: always
     environment:
@@ -10,7 +10,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_DB},${KEYCLOAK_DB}
     volumes:
-      - postgres_data:${POSTGRES_DATA_MOUNT:-/var/lib/postgresql/data}
+      - postgres_data:${POSTGRES_DATA_MOUNT:-/var/lib/postgresql}
       - ../database/postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
       - angrybirdman-prod
@@ -168,7 +168,7 @@ networks:
 
 volumes:
   postgres_data:
-    name: ${POSTGRES_VOLUME_NAME:-angrybirdman-prod-postgres-data}
+    name: ${POSTGRES_VOLUME_NAME:-angrybirdman-prod-postgres-data-pg18}
   valkey_data:
     name: angrybirdman-prod-valkey-data
   keycloak_data:
