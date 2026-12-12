@@ -109,13 +109,12 @@ upgrade PostgreSQL 15 data and may fail startup or leave storage misconfigured.
 
 The standard server backup scripts dump the two configured databases
 individually, not cluster-global roles or any additional databases. They remain
-useful supplementary backups, not a sufficient migration alone.
-`scripts/restore-test-server-db.sh` invokes `psql` without `ON_ERROR_STOP=1`,
-suppresses restore output, and permits continuing after a failed checksum with
-`--yes`; do not use it as the migration success check. Test and production
-deployment workflows pull `main`, run `prisma migrate deploy` through Compose,
-then recreate the stack. A tag's app image SHA does not pin the Compose files
-pulled from `main`.
+useful supplementary backups, not a sufficient migration alone. The original
+`scripts/restore-test-server-db.sh` invoked `psql` without `ON_ERROR_STOP=1` and
+permitted continuing after a failed checksum with `--yes`. Do not use the legacy
+version as a migration success check. Test and production deployment workflows
+pull `main`, run `prisma migrate deploy` through Compose, then recreate the
+stack. A tag's app image SHA does not pin the Compose files pulled from `main`.
 
 ### Migration method
 
@@ -317,10 +316,10 @@ test-server maintenance window.
       free space. Verify the test tag points to the intended commit but account
       for the workflow's separate `git pull origin main`. Require confirmed
       vendor support and an owner-approved test maintenance window.
-- [ ] Rehearse using a protected recent test backup in an isolated 18 target on
+- [x] Rehearse using a protected recent test backup in an isolated 18 target on
       the test host, without connecting it to live services. Confirm all
       metadata/functional checks, timing, rollback, and 18 backup/restore.
-- [ ] Block workflows, manual deploys, backup jobs and external clients for the
+- [x] Block workflows, manual deploys, backup jobs and external clients for the
       maintenance window; stop API and Keycloak writers and drain existing
       sessions, leaving only authorized administrative access to PostgreSQL.
       Confirm no remaining writes. Capture fresh final globals and **all** user
@@ -331,14 +330,14 @@ test-server maintenance window.
       into the complete 18 triplet, and start the restored volume as Compose
       service `postgres`. Verify actual version, volume/mount, and readiness
       before bringing Keycloak and API back.
-- [ ] Verify Keycloak discovery and login at `http://192.168.0.70:8000`,
+- [x] Verify Keycloak discovery and login at `http://192.168.0.70:8000`,
       realm/user preservation, logout and admin access; validate app health,
       representative clan/battle reads, an authorized test write, and Prisma
       migration status. Recreate PostgreSQL and prove persistence. Trigger the
       approved `test-YYYY-MM-DD.#` deployment and verify workflow status, image
       SHA, 18 version, unchanged volume, app/auth flows, and a new backup with
       an isolated restore. Avoid destructive tests against real test data.
-- [ ] Resume scheduled jobs and deployments only after verification. Record
+- [x] Resume scheduled jobs and deployments only after verification. Record
       observed outage, exact rollback boundary, and any issues. Obtain the
       owner's explicit production go/no-go after reporting test results.
 
@@ -381,7 +380,8 @@ performed.
 
 For deployment checks during the upgrade, set the repository Actions variable
 `POSTGRES_UPGRADE_PRESERVE_IMAGES` to `true`. The test workflow then skips its
-image cleanup step, preserving old images for recovery. Clear the variable only
+image cleanup step, preserving old images for recovery. The production workflow
+must also honor this setting before it is deployed. Clear the variable only
 after the upgrade's image-retention constraint no longer applies.
 
 On 2026-12-08 the test server was cut over to PostgreSQL 18.7 using
@@ -427,9 +427,10 @@ from a future tag deployment, the latter still needs its own verification while
 image retention is enabled.
 
 Post-deployment service health, Keycloak discovery and admin login/logout,
-public clan/battle reads, and Prisma migration status passed. Manual
-owner/admin/superadmin application login and an authorized application write
-remain for the owner to validate. No production go/no-go has been given.
+public clan/battle reads, and Prisma migration status passed. On 2026-12-12, the
+owner confirmed all remaining test validation, including manual
+owner/admin/superadmin application login, an authorized application write, and
+the tag-deployment validation, was completed.
 
 ## 5. Production Cutover
 
@@ -465,6 +466,20 @@ remain for the owner to validate. No production go/no-go has been given.
       Observe the stack for the agreed interval. Keep the old 15 volume and
       backups until the owner authorizes a later retention/cleanup decision.
 
+Production status, 2026-12-12: the owner reports that the PostgreSQL 18 cutover
+is complete and that they and others have verified that the deployed system is
+working correctly. A normal production tag deployment has not yet been verified.
+The production workflow on `main` currently removes old application images and
+prunes dangling images without honoring `POSTGRES_UPGRADE_PRESERVE_IMAGES`;
+correct that before triggering a deployment while the image-retention constraint
+applies. The owner's operational confirmation does not document the individual
+backup, restore, timing, and inventory details in the checklist above.
+
+Follow-up work on the development branch adds the production image-retention
+guard and hardens the test restore script. These changes are not yet merged or
+deployed. The normal production deployment, clean-install verification, and
+reviewed PostgreSQL 18 defaults remain outstanding.
+
 ## 6. Failure and Rollback
 
 1. **Before 18 accepts application or Keycloak writes:** keep traffic and
@@ -493,6 +508,7 @@ remain for the owner to validate. No production go/no-go has been given.
       actual image, mount, volume and recovery procedures. Address legacy
       restore-script false success before recommending it for recovery.
 - [ ] Once the PostgreSQL 18 upgrade is complete and the reviewed replacement is
-      merged, close PR #25 and PR #26 **without merging either PR**. Report
-      version/digest, databases preserved, completed checks, backup locations
-      (not contents), maintenance timing, rollback cutoff, and remaining risks.
+      merged, report version/digest, databases preserved, completed checks,
+      backup locations (not contents), maintenance timing, rollback cutoff, and
+      remaining risks. PR #25 and PR #26 have already been closed without
+      merging.

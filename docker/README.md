@@ -521,6 +521,11 @@ For production, you must:
 9. **Use secrets management** (not .env files)
 10. **Regular security updates** and patch management
 
+For GitHub Actions deployments, set the repository variable
+`POSTGRES_UPGRADE_PRESERVE_IMAGES` to `true` to skip image cleanup during the
+PostgreSQL upgrade. Keep it enabled until the owner authorizes ending image
+retention. This setting applies to the deployment workflows, not manual scripts.
+
 ## Performance Tuning
 
 ### PostgreSQL

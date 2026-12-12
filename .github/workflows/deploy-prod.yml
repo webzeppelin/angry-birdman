@@ -11,6 +11,7 @@ env:
   IMAGE_NAME_API: ${{ github.repository }}-api
   IMAGE_NAME_FRONTEND: ${{ github.repository }}-frontend
   IMAGE_TAG: sha-${{ github.sha }}
+  POSTGRES_UPGRADE_PRESERVE_IMAGES: ${{ vars.POSTGRES_UPGRADE_PRESERVE_IMAGES }}
 
 jobs:
   test:
@@ -133,18 +134,24 @@ jobs:
     name: Deploy to Production
     needs: build-and-push
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - uses: actions/checkout@v7
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: ${{ secrets.PROD_HOST }}
           username: ${{ secrets.PROD_SSH_USER }}
           key: ${{ secrets.PROD_SSH_KEY }}
-          envs: GITHUB_TOKEN,GITHUB_ACTOR,IMAGE_TAG
+          envs: GITHUB_TOKEN,GITHUB_ACTOR,IMAGE_TAG,POSTGRES_UPGRADE_PRESERVE_IMAGES
           script: |
+            set -e
             cd /opt/angrybirdman
             git pull origin main
             echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -162,16 +169,20 @@ jobs:
                 | grep -q "running" && echo "✓ $service running" \
                 || (echo "✗ $service failed" && exit 1)
             done
-            curl -sf https://www.angrybirdman.org/health && echo "✓ Health check passed"
-            # Remove old SHA-tagged versions of our app images that are no longer in use.
-            # Docker will refuse to remove images referenced by running containers, so this is safe.
-            # Third-party images (postgres, valkey, keycloak, nginx) are not touched.
-            docker images --format '{{.Repository}}:{{.Tag}}' \
-              | grep 'ghcr.io/webzeppelin/angry-birdman' \
-              | grep -v "$IMAGE_TAG" \
-              | xargs -r docker rmi 2>/dev/null || true
-            # Remove any remaining dangling (untagged) image layers
-            docker image prune -f
+            curl -sf https://www.angrybirdman.org/health
+            echo "✓ Health check passed"
+            # Begin image retention guard
+            if [ "${POSTGRES_UPGRADE_PRESERVE_IMAGES:-}" = "true" ]; then
+              echo "Preserving images during PostgreSQL upgrade"
+            else
+              # Third-party images are not removed by the SHA-tag cleanup.
+              docker images --format '{{.Repository}}:{{.Tag}}' \
+                | grep 'ghcr.io/webzeppelin/angry-birdman' \
+                | grep -v "$IMAGE_TAG" \
+                | xargs -r docker rmi 2>/dev/null || true
+              docker image prune -f
+            fi
+            # End image retention guard
 
       - name: Deployment notification
         if: always()

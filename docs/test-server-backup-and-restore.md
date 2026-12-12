@@ -164,6 +164,11 @@ The restore script:
 4. Restores database from backup
 5. Reports success and elapsed time
 
+If a checksum is present, a mismatch stops the restore even with `--yes`. SQL
+errors stop the restore and are shown to the operator; a failed restore may have
+partially modified the database and requires recovery from a known-good backup.
+These database dumps do not include cluster-wide roles.
+
 **⚠️ WARNING**: Restore operations overwrite the existing database. Always
 confirm you're restoring the correct backup file.
 

@@ -129,16 +129,18 @@ restore_database() {
   # Verify checksum if available
   if [ -f "${backup_file}.sha256" ]; then
     echo -e "${YELLOW}Verifying backup integrity for $label...${NC}"
-    if sha256sum -c "${backup_file}.sha256" --quiet 2>/dev/null; then
+    local -a checksum_lines
+    local expected_checksum actual_checksum
+    mapfile -t checksum_lines < "${backup_file}.sha256"
+    expected_checksum="${checksum_lines[0]%% *}"
+    actual_checksum="$(sha256sum -- "$backup_file")"
+    actual_checksum="${actual_checksum%% *}"
+    if [[ ${#checksum_lines[@]} -eq 1 && "$expected_checksum" =~ ^[[:xdigit:]]{64}$ &&
+      "${expected_checksum,,}" == "$actual_checksum" ]]; then
       echo -e "${GREEN}✓ Checksum verified${NC}"
     else
       echo -e "${RED}✗ Checksum verification failed${NC}"
-      if [ "$SKIP_CONFIRM" = false ]; then
-        read -rp "Continue anyway? (yes/no): " CONTINUE
-        if [ "$CONTINUE" != "yes" ]; then
-          return 3
-        fi
-      fi
+      return 3
     fi
   fi
   
@@ -161,7 +163,7 @@ restore_database() {
     read -rp "Are you sure? (type 'yes' to confirm): " CONFIRM
     if [ "$CONFIRM" != "yes" ]; then
       echo -e "${BLUE}Restore cancelled${NC}"
-      return 0
+      return 3
     fi
     echo
   fi
@@ -173,7 +175,7 @@ restore_database() {
   
   if gunzip -c "$backup_file" | \
     docker compose -f docker/docker-compose.test.yml exec -T postgres \
-    psql -U "${POSTGRES_USER}" -d "$db_name" > /dev/null 2>&1; then
+    sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; exec psql -X --no-password -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1"' sh "$db_name" > /dev/null; then
     
     local end_time
     end_time=$(date +%s)
