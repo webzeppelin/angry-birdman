@@ -397,12 +397,20 @@ npm run docker:down       # Stop all Docker services
 npm run docker:logs       # View Docker logs
 npm run docker:ps         # List Docker containers
 npm run docker:restart    # Restart Docker services
-npm run docker:clean      # Remove all volumes and containers
+npm run docker:clean      # DESTRUCTIVE: removes volumes and containers
 ```
 
 `npm run docker:up` validates the resolved PostgreSQL image, named volume, and
 mount before starting local services. Deployment and rollback scripts perform
-the same check against their environment file.
+the same check against their environment file. If an old PostgreSQL 15 volume is
+retained, the three PostgreSQL settings must be explicitly selected; see the
+[Docker guide](../docker/README.md#postgresql-version-and-recovery). Do not use
+`npm run docker:clean` during upgrade retention: it also prunes unused Docker
+volumes on the host.
+
+Run `bash scripts/tests/postgres-fresh-install.test.sh` to verify PostgreSQL 18
+initialization and persistence for all three environments using disposable,
+network-isolated containers and volumes. It does not touch deployed data.
 
 ## Prerequisites
 

@@ -5,8 +5,25 @@ script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/validate-postgres-tripl
 source "$(dirname "$script")/compose-version.sh"
 postgres18_image='postgres:18.7-alpine3.25@sha256:28d7b78a525431923d3d0131e6c35b0daea76c6f05d764fecfadc72f6203e607'
 failures=0
-env_file="$(mktemp)"
-trap 'rm -f "$env_file"' EXIT
+test_dir="$(mktemp -d)"
+env_file="$test_dir/env"
+real_docker="$(command -v docker)"
+export REAL_DOCKER="$real_docker"
+export MOCK_DOCKER_VOLUMES=''
+cat >"$test_dir/docker" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == "volume ls --format {{.Name}}" ]]; then
+  if [[ "${MOCK_DOCKER_VOLUMES}" == ERROR ]]; then
+    exit 1
+  fi
+  printf '%s\n' "$MOCK_DOCKER_VOLUMES"
+else
+  exec "$REAL_DOCKER" "$@"
+fi
+EOF
+chmod +x "$test_dir/docker"
+export PATH="$test_dir:$PATH"
+trap 'rm -f "$env_file" "$test_dir/docker"; rmdir "$test_dir"' EXIT
 
 if [[ ! -f "$script" ]]; then
   printf 'FAIL PostgreSQL triplet validator is missing\n' >&2
@@ -29,7 +46,12 @@ assert_pass() {
   write_env_file "$@"
   if output=$(env -u POSTGRES_IMAGE -u POSTGRES_VOLUME_NAME -u POSTGRES_DATA_MOUNT \
     bash "$script" "$environment" --env-file "$env_file" 2>&1); then
-    printf 'PASS %s\n' "$label"
+    if [[ "$label" == *' default' && "$output" != *'Pinned PostgreSQL 18'* ]]; then
+      printf 'FAIL %s: default did not select PostgreSQL 18: %s\n' "$label" "$output"
+      failures=$((failures + 1))
+    else
+      printf 'PASS %s\n' "$label"
+    fi
   else
     printf 'FAIL %s: %s\n' "$label" "$output"
     failures=$((failures + 1))
@@ -81,6 +103,39 @@ for environment in local test prod; do
     "POSTGRES_VOLUME_NAME=$volume" \
     POSTGRES_DATA_MOUNT=/var/lib/postgresql
 done
+
+for environment in local test prod; do
+  case "$environment" in
+    local) example=.env.example ;;
+    test) example=docker/.env.test.example ;;
+    prod) example=docker/.env.prod.example ;;
+  esac
+  output=$(env -u POSTGRES_IMAGE -u POSTGRES_VOLUME_NAME -u POSTGRES_DATA_MOUNT \
+    bash "$script" "$environment" --env-file "$example" 2>&1) || output="ERROR: $output"
+  if [[ "$output" == *'Pinned PostgreSQL 18'* ]]; then
+    printf 'PASS %s example selects PostgreSQL 18\n' "$environment"
+  else
+    printf 'FAIL %s example does not select PostgreSQL 18\n' "$environment"
+    failures=$((failures + 1))
+  fi
+done
+
+for environment in local test prod; do
+  case "$environment" in
+    local) volume=angrybirdman-postgres-data ;;
+    test) volume=angrybirdman-test-postgres-data ;;
+    prod) volume=angrybirdman-prod-postgres-data ;;
+  esac
+  export MOCK_DOCKER_VOLUMES="$volume"
+  assert_fail "$environment" "$environment implicit default with retained PostgreSQL 15 volume"
+  assert_pass "$environment" "$environment explicit PostgreSQL 18 with retained PostgreSQL 15 volume" \
+    "POSTGRES_IMAGE=$postgres18_image" \
+    "POSTGRES_VOLUME_NAME=$volume-pg18" \
+    POSTGRES_DATA_MOUNT=/var/lib/postgresql
+done
+export MOCK_DOCKER_VOLUMES=ERROR
+assert_fail local 'cannot inspect Docker volumes'
+export MOCK_DOCKER_VOLUMES=''
 
 assert_fail local 'partial triplet' POSTGRES_IMAGE=postgres:15-alpine
 assert_fail local 'partial volume' POSTGRES_VOLUME_NAME=angrybirdman-postgres-data

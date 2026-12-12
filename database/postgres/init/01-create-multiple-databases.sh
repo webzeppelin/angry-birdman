@@ -8,9 +8,10 @@ set -u
 function create_database() {
     local database=$1
     echo "Creating database '$database'"
-    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<-EOSQL
-        SELECT 'CREATE DATABASE $database'
-        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$database')\gexec
+    psql -X -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+        -v "database=$database" <<-'EOSQL'
+        SELECT format('CREATE DATABASE %I', :'database')
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'database')\gexec
 EOSQL
 }
 

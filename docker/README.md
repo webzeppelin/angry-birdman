@@ -8,7 +8,7 @@ Angry Birdman project.
 Angry Birdman uses Docker and Docker Compose to provide a consistent,
 containerized development environment with all required services:
 
-- **PostgreSQL 15** - Primary database for application data and Keycloak
+- **PostgreSQL 18** - Primary database for application data and Keycloak
 - **Valkey 7.2** - Redis-compatible cache for session state and caching
 - **Keycloak 23** - Identity provider for authentication and user management
 
@@ -116,7 +116,7 @@ needed for production operation.
 - **Container Name:** `angrybirdman-postgres`
 - **Port:** 5432 (configurable via POSTGRES_PORT)
 - **Databases:** `angrybirdman` (app), `keycloak` (IdP)
-- **Volume:** `angrybirdman-postgres-data`
+- **Volume:** `angrybirdman-postgres-data-pg18`
 - **Initialization:** Scripts in `database/postgres/init/`
 
 **Connection String (from host):**
@@ -188,7 +188,7 @@ variable customization.
 
 **Volumes:**
 
-- `angrybirdman-postgres-data` - PostgreSQL data persistence
+- `angrybirdman-postgres-data-pg18` - PostgreSQL data persistence
 - `angrybirdman-valkey-data` - Valkey data persistence
 - `angrybirdman-keycloak-data` - Keycloak data persistence
 
@@ -384,15 +384,45 @@ Data is persisted in named Docker volumes:
 # List volumes
 docker volume ls | grep angrybirdman
 
-# Inspect volume
-docker volume inspect angrybirdman-postgres-data
-
-# Backup volume
-docker run --rm -v angrybirdman-postgres-data:/data -v $(pwd):/backup alpine tar czf /backup/postgres-backup.tar.gz /data
-
-# Restore volume
-docker run --rm -v angrybirdman-postgres-data:/data -v $(pwd):/backup alpine tar xzf /backup/postgres-backup.tar.gz -C /
+# Inspect the default local PostgreSQL 18 volume
+docker volume inspect angrybirdman-postgres-data-pg18
 ```
+
+### PostgreSQL Version and Recovery
+
+Fresh installations use the pinned `postgres:18.7-alpine3.25` image, mount
+`/var/lib/postgresql`, and select the `-pg18` volume for the environment:
+
+| Environment | PostgreSQL 18 volume                   | Retained PostgreSQL 15 volume     |
+| ----------- | -------------------------------------- | --------------------------------- |
+| Local       | `angrybirdman-postgres-data-pg18`      | `angrybirdman-postgres-data`      |
+| Test        | `angrybirdman-test-postgres-data-pg18` | `angrybirdman-test-postgres-data` |
+| Production  | `angrybirdman-prod-postgres-data-pg18` | `angrybirdman-prod-postgres-data` |
+
+Use the full image digest shown in the corresponding `.env.example` when setting
+`POSTGRES_IMAGE`, `POSTGRES_VOLUME_NAME`, and `POSTGRES_DATA_MOUNT`. Set all
+three or none. Guarded startup and deployment reject partial or mismatched
+triplets. When no triplet is set and the old volume exists, the guard stops:
+explicitly select the verified PostgreSQL 18 triplet, or use the complete
+PostgreSQL 15 triplet while preparing a migration. Direct Compose startup
+bypasses this protection.
+
+For an explicitly selected PostgreSQL 15 triplet, use
+`POSTGRES_IMAGE=postgres:15-alpine`, the matching retained 15 volume from the
+table, and `POSTGRES_DATA_MOUNT=/var/lib/postgresql/data`. For PostgreSQL 18,
+use the pinned image and mount in the example, with the matching 18 volume.
+Changing to the 15 triplet is not a safe rollback after 18 has accepted writes.
+
+Do not treat changing the image or volume as a data upgrade. Existing 15 data
+requires the dump/restore process in the
+[upgrade plan](../plans/postgresql-18-upgrade.md). The retained 15 volumes
+predate subsequent 18 writes. Switching back after writes loses those changes;
+an owner-approved recovery decision or separately designed reverse migration is
+required. Never restore an 18 data directory into PostgreSQL 15.
+
+For backup and restore, use database dumps and the environment-specific
+procedures; test restores in an isolated instance. Do not copy a live PostgreSQL
+data volume as a backup or overwrite a live volume.
 
 ### Backup Strategy
 
@@ -474,12 +504,9 @@ docker-compose logs keycloak
 
 ### Volume Permission Issues
 
-```bash
-# Fix PostgreSQL volume permissions
-docker-compose down
-docker volume rm angrybirdman-postgres-data
-bash scripts/validate-postgres-triplet.sh local && docker compose up -d postgres
-```
+Inspect the container logs and volume ownership first. Do not remove the data
+volume to fix permissions: removing it destroys the stored database. Preserve
+backups and follow the recovery procedure before making changes.
 
 ### Network Issues
 

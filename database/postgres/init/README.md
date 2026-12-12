@@ -10,8 +10,8 @@ Docker entrypoint. The numbering prefix ensures proper execution sequence:
 
 1. **01-create-multiple-databases.sh** - Creates multiple databases
    (angrybirdman and keycloak)
-2. **02-init-angrybirdman-db.sql** - Initializes the Angry Birdman database with
-   extensions and configuration
+2. **02-init-angrybirdman-db.sh** - Initializes the configured application
+   database with extensions and configuration
 
 ## Script Details
 
@@ -26,7 +26,7 @@ database to be created from a single PostgreSQL instance.
 - `POSTGRES_MULTIPLE_DATABASES`: Comma-separated list of database names to
   create
 
-### 02-init-angrybirdman-db.sql
+### 02-init-angrybirdman-db.sh
 
 Initializes the Angry Birdman database with:
 
@@ -42,25 +42,16 @@ by Prisma migrations which will be executed separately during application setup.
 
 ### First Run Only
 
-These scripts are only executed when the PostgreSQL container is **first
-created**. If you need to re-run initialization:
-
-1. Stop and remove the container: `docker-compose down`
-2. Remove the PostgreSQL volume: `docker volume rm angrybirdman-postgres-data`
-3. Start the container again:
-   `bash scripts/validate-postgres-triplet.sh local && docker compose up postgres`
+These scripts run only when PostgreSQL initializes an empty data volume. Do not
+remove a populated volume to re-run them: that destroys its data. For a fresh
+installation check, use `bash scripts/tests/postgres-fresh-install.test.sh`; it
+uses disposable, network-isolated containers and volumes.
 
 ### Manual Execution
 
-If you need to manually execute these scripts on an existing database:
-
-```bash
-# Connect to PostgreSQL container
-docker exec -it angrybirdman-postgres psql -U angrybirdman
-
-# Execute SQL commands manually or load a file
-\i /docker-entrypoint-initdb.d/02-init-angrybirdman-db.sql
-```
+Do not rerun initialization scripts against an existing database as a recovery
+procedure. Use reviewed migrations and environment-specific backup/restore
+procedures instead.
 
 ### Adding New Initialization Scripts
 
@@ -111,7 +102,7 @@ If you see "database already exists" errors:
 
 - This is normal if the volume persists between container restarts
 - Scripts are idempotent where possible (using IF NOT EXISTS)
-- For a fresh start, remove the volume
+- For a fresh-install check, use the isolated test above, not a populated volume
 
 ### Connection Issues
 

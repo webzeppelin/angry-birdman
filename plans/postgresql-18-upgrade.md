@@ -433,6 +433,11 @@ the tag-deployment validation, was completed.
 
 ## 5. Production Cutover
 
+The checklist below is the original execution checklist. Unchecked items are not
+proof that work was skipped: individual evidence for the entire item was not
+retained in the plan. The verified cutover record follows the checklist. Do not
+repeat a cutover or destructive verification to fill a historical gap.
+
 - [ ] Re-inventory `www.angrybirdman.org` via the specified PuTTY session,
       reconcile `/opt/angrybirdman` with the deployed state, and verify
       versions, volume, actual database names, backups, cron, writable clients,
@@ -477,8 +482,32 @@ table output. The corrected `prod-2026-12-12.2` deployment of commit `df8eb76`
 completed successfully. All six services were healthy, the API health and
 Keycloak discovery endpoints returned HTTP 200, no Prisma migrations were
 pending, and image cleanup was skipped. PostgreSQL remained at 18.7 on
-`angrybirdman-prod-postgres-data-pg18:/var/lib/postgresql`. Clean-install
-verification and reviewed PostgreSQL 18 defaults remain outstanding.
+`angrybirdman-prod-postgres-data-pg18:/var/lib/postgresql`.
+
+Additional cutover evidence recovered from the 2026-12-09 execution record:
+production started at PostgreSQL 15.17 with the application and Keycloak
+databases. An off-host, checksummed backup was restored into an isolated
+PostgreSQL 18.7 rehearsal target, and the original administrator authenticated
+with SCRAM. The frozen final restore matched 32 application tables and 202
+Keycloak tables, sequence state, database owners and ACLs, roles, and
+extensions. After cutover, normal application and Keycloak backups were restored
+in an isolated 18.7 target with SQL errors treated as failures; the production
+deployment workflow was re-enabled.
+
+Protected off-host copies are in `backups/prod-postgresql-18-20261209/`,
+`backups/prod-postgresql-18-20261209-final/`, and
+`backups/prod-postgresql-18-20261209-postcutover/`. Their recorded checksums
+were rechecked on 2026-12-12. These archives contain sensitive database and role
+information and must remain access-restricted. The normal database backups are
+not substitutes for cluster-global backups.
+
+The exact production maintenance duration and 18 write-acceptance time were not
+recovered from the available record; the 15 volume became stale when 18 accepted
+writes. Current backup scheduling and monitoring could not be independently
+rechecked on 2026-12-12 because the PuTTY MCP connection was unavailable. The
+public health and Keycloak discovery endpoints returned HTTP 200 that day.
+Verify the backup schedule, latest backup, monitoring and an isolated restore
+when server access is available; do not infer them from the endpoint checks.
 
 ## 6. Failure and Rollback
 
@@ -501,14 +530,61 @@ verification and reviewed PostgreSQL 18 defaults remain outstanding.
 
 ## 7. Completion
 
-- [ ] Review and land safe PostgreSQL 18 defaults only after all three
-      environments have passed, including a clean-install check and ordinary tag
-      deployment. Verify retained rollback overrides remain usable.
-- [ ] Update deployment, backup/restore, and development documentation to match
+Completion of the defaults change is effective when the change containing this
+section is merged into `main`. The operational verification gap below remains
+open independently of the code change and the later owner retention decision.
+
+- [x] Review and, on merge, land safe PostgreSQL 18 defaults following owner
+      validation, a clean-install check and ordinary tag deployment. Verify
+      retained rollback overrides remain usable.
+- [x] Update deployment, backup/restore, and development documentation to match
       actual image, mount, volume and recovery procedures. Address legacy
       restore-script false success before recommending it for recovery.
-- [ ] Once the PostgreSQL 18 upgrade is complete and the reviewed replacement is
-      merged, report version/digest, databases preserved, completed checks,
-      backup locations (not contents), maintenance timing, rollback cutoff, and
-      remaining risks. PR #25 and PR #26 have already been closed without
-      merging.
+- [x] Record version/digest, databases preserved, completed checks, backup
+      locations (not contents), the known rollback boundary, and remaining
+      risks. Exact production timing is unavailable as noted in section 5. PR
+      #25 and PR #26 have already been closed without merging.
+- [ ] When production server access is restored, verify the current backup
+      schedule, recent backup, monitoring, and an isolated restore.
+
+Completion validation, 2026-12-12: the normal production tag deployment
+`prod-2026-12-12.2` succeeded. The pinned PostgreSQL 18 image is
+`postgres:18.7-alpine3.25@sha256:28d7b78a525431923d3d0131e6c35b0daea76c6f05d764fecfadc72f6203e607`.
+Local, test and production default triplets, explicit 15 and 18 triplets, and
+partial/mismatched rejection were exercised without switching a live service
+back to 15. An isolated fresh initialization using each environment's database
+and user names with disposable passwords created both databases and application
+extensions, and data survived container recreation. The fresh-install test
+exposed initialization scripts that assumed the application user and database
+were both named `angrybirdman`; those scripts now use the configured database
+and a maintenance database.
+
+## 8. Deferred Owner Decision: Retention and Cleanup
+
+The upgrade is in its observation period. **Do not remove old PostgreSQL 15
+volumes, backups, or images, and do not clear
+`POSTGRES_UPGRADE_PRESERVE_IMAGES`, until the owner explicitly approves the
+specific cleanup.** In particular, never run `docker compose down -v`, a volume
+prune, or `npm run docker:clean` as upgrade cleanup. The image-retention
+variable is currently `true`; clearing it allows later test and production
+deployments to perform their normal image cleanup.
+
+The backup and monitoring verification above should be completed when server
+access is available; it does not require waiting for a cleanup decision. After
+several days, when the owner is satisfied with operation:
+
+1. Recheck production and test backup schedules and monitoring, recent
+   successful backups, protected off-host copies, and a recent isolated restore
+   before deciding whether the recovery evidence is sufficient.
+2. Inventory the exact 15 and 18 volume names, retained images and backup sets
+   on each host. Confirm the active 18 volume, the last usable recovery points,
+   any retention obligations, and the loss of 18-era writes if the old 15 volume
+   is used. Record a separate decision for each environment and asset.
+3. Only with explicit owner authorization and a reviewed, targeted procedure,
+   remove the specific obsolete assets approved for removal. Never remove an
+   active 18 volume or use a blanket prune. Retain all other backups and images
+   according to the agreed retention policy.
+4. Separately decide whether to clear `POSTGRES_UPGRADE_PRESERVE_IMAGES`,
+   recognizing that the next deployments may delete old images. Explicit 18
+   triplets should remain in place while the corresponding 15 volumes remain;
+   the startup guard intentionally requires them when an old volume exists.
