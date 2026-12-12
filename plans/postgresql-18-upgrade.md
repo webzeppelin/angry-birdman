@@ -431,6 +431,21 @@ owner confirmed all remaining test validation, including manual
 owner/admin/superadmin application login, an authorized application write, and
 the tag-deployment validation, was completed.
 
+On 2026-12-12, the test server's six services were healthy and PostgreSQL 18.7
+was using the expected `angrybirdman-test-postgres-data-pg18` volume. The daily
+backup runs at 02:00 local time (CST); its latest log reported success and both
+archives from that run passed their SHA-256 and gzip checks. The protected
+off-host rehearsal and final migration archives also passed their recorded
+checksums. This check did not repeat the isolated restore already documented
+above.
+
+The test backup job had the default 30-day retention, with four backup files
+already older than 29 days. To preserve backups during the observation period,
+its schedule was retained and `--keep 36500` was added. The original and
+installed test-host crontabs are stored privately under
+`/opt/angrybirdman/backups/pg18-retention-20261212/`. This path is on the test
+host, separate from the identically named production directory.
+
 ## 5. Production Cutover
 
 The checklist below is the original execution checklist. Unchecked items are not
@@ -578,8 +593,8 @@ verification below remains open separately from the later retention decision.
       checks, and an isolated restore.
 - [ ] Confirm the intended independent production alerts, or document their
       absence, using an account authorized to inspect the monitoring system.
-- [ ] Check the test server's current backup retention when access is restored;
-      the saved test-host session timed out on 2026-12-12.
+- [x] Check the test server's backup schedule, recent backups and retention;
+      preserve its backups through the observation period.
 
 Completion validation, 2026-12-12: the normal production tag deployment
 `prod-2026-12-12.2` succeeded. The pinned PostgreSQL 18 image is
@@ -602,9 +617,8 @@ specific cleanup.** In particular, never run `docker compose down -v`, a volume
 prune, or `npm run docker:clean` as upgrade cleanup. The image-retention
 variable is currently `true`; clearing it allows later test and production
 deployments to perform their normal image cleanup. It does not control backup
-retention. Production's scheduled backup currently has the temporary
-`--keep 36500` extension recorded in section 5; test-server retention has not
-yet been rechecked.
+retention. The test and production backup jobs both have temporary
+`--keep 36500` extensions, recorded in sections 4 and 5.
 
 The independent alerting verification above does not require waiting for a
 cleanup decision. After several days, when the owner is satisfied with
@@ -625,8 +639,8 @@ operation:
    recognizing that the next deployments may delete old images. Explicit 18
    triplets should remain in place while the corresponding 15 volumes remain;
    the startup guard intentionally requires them when an old volume exists.
-5. Choose the production backup retention policy and update only the backup cron
-   entry. Compare the current crontab with the privately retained original and
-   hold versions first; do not blindly replace the whole crontab and discard
-   unrelated later changes. Verify the schedule, retention option, and next
-   backup afterward.
+5. Choose the test and production backup retention policies and update only the
+   respective backup cron entries. On each host, compare the current crontab
+   with its privately retained original and hold versions first; do not blindly
+   replace the whole crontab and discard unrelated later changes. Verify each
+   schedule, retention option, and next backup afterward.
