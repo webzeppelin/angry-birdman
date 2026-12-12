@@ -165,9 +165,13 @@ jobs:
               up -d --force-recreate --remove-orphans
             sleep 30
             for service in postgres valkey keycloak api frontend nginx; do
-              docker compose -f docker/docker-compose.prod.yml --env-file docker/.env.prod ps "$service" \
-                | grep -q "running" && echo "✓ $service running" \
-                || (echo "✗ $service failed" && exit 1)
+              if containers=$(docker compose -f docker/docker-compose.prod.yml --env-file docker/.env.prod \
+                ps --status running -q "$service") && [ -n "$containers" ]; then
+                echo "✓ $service running"
+              else
+                echo "✗ $service failed"
+                exit 1
+              fi
             done
             curl -sf https://www.angrybirdman.org/health
             echo "✓ Health check passed"

@@ -32,11 +32,26 @@ cat >"$work/docker" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$DOCKER_TEST_LOG"
 if [[ "$1" == compose && "$*" == *" ps "* ]]; then
-  echo 'running'
+  service="${!#}"
+  if [[ "${TEST_PS_ERROR_SERVICE:-}" == "$service" ]]; then
+    echo 'Compose status query failed' >&2
+    exit 1
+  fi
+  if [[ " $* " == *" -q "* ]]; then
+    [[ "${TEST_STOPPED_SERVICE:-}" == "$service" ]] || echo "container-$service"
+  else
+    echo 'NAME SERVICE STATUS'
+    if [[ "${TEST_STOPPED_SERVICE:-}" == "$service" ]]; then
+      echo "container-$service $service Exited (1)"
+    else
+      echo "container-$service $service Up 5 minutes (healthy)"
+    fi
+  fi
 fi
 EOF
 cat >"$work/curl" <<'EOF'
 #!/usr/bin/env bash
+echo 'health check' >>"$DOCKER_TEST_LOG"
 exit "${TEST_CURL_STATUS:-0}"
 EOF
 cat >"$work/sleep" <<'EOF'
@@ -70,8 +85,27 @@ if TEST_CURL_STATUS=1 bash "$work/remote.sh" >"$work/output" 2>&1; then
   echo 'FAIL deployment succeeds after its health check fails' >&2
   exit 1
 fi
+grep -q '^health check$' "$work/docker.log"
 printf 'PASS deployment fails when the health check fails\n'
 
 rm -f "$work/docker.log"
-bash "$work/remote.sh" >"$work/output" 2>&1
-printf 'PASS deployment succeeds when its checks succeed\n'
+if bash "$work/remote.sh" >"$work/output" 2>&1; then
+  printf 'PASS deployment accepts running Compose services\n'
+else
+  echo 'FAIL deployment rejected running Compose services' >&2
+  exit 1
+fi
+
+if TEST_STOPPED_SERVICE=postgres bash "$work/remote.sh" >"$work/output" 2>&1; then
+  echo 'FAIL deployment accepted a stopped service' >&2
+  exit 1
+fi
+grep -q 'postgres failed' "$work/output"
+printf 'PASS deployment rejects a stopped service\n'
+
+if TEST_PS_ERROR_SERVICE=postgres bash "$work/remote.sh" >"$work/output" 2>&1; then
+  echo 'FAIL deployment accepted a failed Compose status query' >&2
+  exit 1
+fi
+grep -q 'Compose status query failed' "$work/output"
+printf 'PASS deployment rejects a failed Compose status query\n'
