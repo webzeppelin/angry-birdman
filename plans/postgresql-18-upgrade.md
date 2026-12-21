@@ -576,8 +576,9 @@ associated volumes in the owner's later cleanup decision.
 
 ## 7. Completion
 
-The defaults change was merged into `main` in PR #48. The independent alerting
-verification below remains open separately from the later retention decision.
+The defaults change was merged into `main` in PR #48. The owner confirmed on
+2026-12-21 that production alerting is not configured and is outside this
+upgrade's scope.
 
 - [x] Review and, on merge, land safe PostgreSQL 18 defaults following owner
       validation, a clean-install check and ordinary tag deployment. Verify
@@ -591,8 +592,8 @@ verification below remains open separately from the later retention decision.
       #25 and PR #26 have already been closed without merging.
 - [x] Verify the production backup schedule, recent backup, Docker health
       checks, and an isolated restore.
-- [ ] Confirm the intended independent production alerts, or document their
-      absence, using an account authorized to inspect the monitoring system.
+- [x] Document the absence of independent production alerts based on the owner's
+      2026-12-21 confirmation; alerting is deferred outside this upgrade.
 - [x] Check the test server's backup schedule, recent backups and retention;
       preserve its backups through the observation period.
 
@@ -608,21 +609,15 @@ exposed initialization scripts that assumed the application user and database
 were both named `angrybirdman`; those scripts now use the configured database
 and a maintenance database.
 
-## 8. Deferred Owner Decision: Retention and Cleanup
+## 8. Retention and Cleanup
 
-The upgrade is in its observation period. **Do not remove old PostgreSQL 15
-volumes, backups, or images, and do not clear
-`POSTGRES_UPGRADE_PRESERVE_IMAGES`, until the owner explicitly approves the
-specific cleanup.** In particular, never run `docker compose down -v`, a volume
-prune, or `npm run docker:clean` as upgrade cleanup. The image-retention
-variable is currently `true`; clearing it allows later test and production
-deployments to perform their normal image cleanup. It does not control backup
-retention. The test and production backup jobs both have temporary
-`--keep 36500` extensions, recorded in sections 4 and 5.
+The following was the observation-period procedure. The owner authorized test
+and production cleanup on 2026-12-21; the resulting actions and remaining local
+assets are recorded below. Never run `docker compose down -v`, a volume prune,
+or `npm run docker:clean` as upgrade cleanup. The image-retention variable
+controls deployment image cleanup, not backup retention.
 
-The independent alerting verification above does not require waiting for a
-cleanup decision. After several days, when the owner is satisfied with
-operation:
+The original decision procedure was:
 
 1. Recheck production and test backup schedules and monitoring, recent
    successful backups, protected off-host copies, and a recent isolated restore
@@ -644,3 +639,42 @@ operation:
    with its privately retained original and hold versions first; do not blindly
    replace the whole crontab and discard unrelated later changes. Verify each
    schedule, retention option, and next backup afterward.
+
+### Server closeout, 2026-12-21
+
+- The owner authorized cleanup of both servers and confirmed production alerting
+  is not currently configured and is not part of the Lightsail account. Setting
+  up alerting is deferred outside this upgrade.
+- The latest scheduled application and Keycloak backups on each server passed
+  checksum and gzip checks and were restored with `ON_ERROR_STOP=1` to separate
+  PostgreSQL 18 containers with no network. Both restored application databases
+  had 16 tables and three Prisma migration records; both restored Keycloak
+  databases had 101 tables, matching the corresponding live inventories. Roles
+  needed for the restore were recreated from the live role inventory; this test
+  did not restore cluster-global role credentials. The temporary containers and
+  their volumes were removed afterward.
+- Checksums for the protected off-host test migration archives and production
+  migration and post-cutover backups passed. Those archives remain in place.
+  Fresh manual backups also succeeded and passed checksum and gzip checks on
+  both servers; those runs used `--keep 36500` to avoid an immediate 30-day
+  purge.
+- Removed the unused test and production PostgreSQL 15 volumes and the
+  test-server rehearsal volumes. Removed the three isolated production
+  rehearsal/restore/verification containers and their volumes, and the unused
+  production PostgreSQL 15 image. The test PostgreSQL 15 image remains because
+  an unrelated stopped container references it. No active PostgreSQL 18 volume
+  was removed.
+- Restored the original service-account crontabs after comparing them with the
+  saved hold and original versions. Backups run daily at 02:00 local time on
+  test and 02:00 UTC on production, using the scripts' 30-day default. Future
+  scheduled runs can remove older matching archives, including those in
+  subdirectories of the backup directory.
+- Removed `POSTGRES_UPGRADE_PRESERVE_IMAGES`, re-enabling the workflows'
+  ordinary image cleanup on future deployments. Removed the now-redundant
+  explicit PostgreSQL 18 triplets from the two server environment files after
+  validating that the default triplets select the existing 18 volumes. Both
+  guards passed again after the change; no service recreation was needed.
+- Local development's PostgreSQL 15 volume, image, and rehearsal resources were
+  outside the owner's server-cleanup authorization and were left intact. The
+  former server PostgreSQL 15 volumes can no longer be used for rollback; the
+  retained migration archives predate subsequent PostgreSQL 18 writes.
