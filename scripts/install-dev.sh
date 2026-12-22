@@ -15,7 +15,7 @@
 # 7. Seed the database
 #
 # Prerequisites:
-#   - Node.js 24.0.0+ and npm 11.0.0+
+#   - Node.js 26.15.1+ and npm 11.0.0+
 #   - Docker Desktop with Docker Compose 2.28.0+
 #   - Git (project already cloned)
 #
@@ -42,6 +42,7 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 source "${SCRIPT_DIR}/compose-version.sh"
+source "${SCRIPT_DIR}/node-version.sh"
 
 # Configuration
 SKIP_ENV=false
@@ -158,17 +159,9 @@ check_prerequisites() {
     local all_ok=true
     
     # Check Node.js
-    if command_exists node; then
-        NODE_VERSION=$(node --version | sed 's/v//')
-        NODE_MAJOR=$(echo "$NODE_VERSION" | cut -d. -f1)
-        if [ "$NODE_MAJOR" -ge 24 ]; then
-            print_success "Node.js ${NODE_VERSION} installed"
-        else
-            print_error "Node.js version ${NODE_VERSION} is too old (requires 24.0.0+)"
-            all_ok=false
-        fi
+    if check_node_version; then
+        print_success "Node.js $(node --version) installed"
     else
-        print_error "Node.js is not installed (requires 24.0.0+)"
         all_ok=false
     fi
     

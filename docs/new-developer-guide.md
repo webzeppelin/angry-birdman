@@ -34,7 +34,7 @@ development machine:
 | Tool               | Minimum Version | Purpose                       | Installation                                                  |
 | ------------------ | --------------- | ----------------------------- | ------------------------------------------------------------- |
 | **Git**            | Latest          | Version control               | [git-scm.com](https://git-scm.com/)                           |
-| **Node.js**        | 24.0.0+         | JavaScript runtime            | [nodejs.org](https://nodejs.org/) (LTS version)               |
+| **Node.js**        | 26.15.1+        | JavaScript runtime            | [nodejs.org](https://nodejs.org/) (LTS version)               |
 | **npm**            | 11.0.0+         | Package manager               | Included with Node.js                                         |
 | **Docker Desktop** | 24.0+           | Container platform            | [docker.com](https://www.docker.com/products/docker-desktop/) |
 | **Docker Compose** | 2.28.0+         | Multi-container orchestration | Included with Docker Desktop                                  |

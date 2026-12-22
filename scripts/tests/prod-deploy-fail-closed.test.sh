@@ -32,7 +32,7 @@ cat >"$work/docker" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$DOCKER_TEST_LOG"
 if [[ "$1" == compose && "$*" == *" ps "* ]]; then
-  service="${!#}"
+  for service in "$@"; do :; done
   if [[ "${TEST_PS_ERROR_SERVICE:-}" == "$service" ]]; then
     echo 'Compose status query failed' >&2
     exit 1

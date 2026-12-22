@@ -6,11 +6,16 @@ on:
       - 'test-*' # Deploy when pushing tags like test-2025-12-23.1
   workflow_dispatch: # Allow manual triggering
 
+concurrency:
+  group: test-deployment
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME_API: ${{ github.repository }}-api
   IMAGE_NAME_FRONTEND: ${{ github.repository }}-frontend
   IMAGE_TAG: sha-${{ github.sha }}
+  DEPLOY_IMAGE_TAG: run-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
   test:
@@ -24,7 +29,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26.15.1'
           cache: 'npm'
 
       - name: Install dependencies
@@ -72,6 +77,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      api-digest: ${{ steps.build-api.outputs.digest }}
+      frontend-digest: ${{ steps.build-frontend.outputs.digest }}
 
     steps:
       - name: Checkout code
@@ -107,6 +115,7 @@ jobs:
             type=raw,value=latest,enable=true
 
       - name: Build and push API image
+        id: build-api
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -116,6 +125,7 @@ jobs:
           labels: ${{ steps.meta-api.outputs.labels }}
 
       - name: Build and push Frontend image
+        id: build-frontend
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -141,6 +151,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Check test runner Node version
+        run: |
+          command -v node
+          node --version
+          test "$(node --version)" = "v26.15.1"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
@@ -149,21 +165,41 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull pinned images
+        env:
+          API_DIGEST: ${{ needs.build-and-push.outputs.api-digest }}
+          FRONTEND_DIGEST: ${{ needs.build-and-push.outputs.frontend-digest }}
         run: |
-          docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_API }}:${{ env.IMAGE_TAG }}
-          docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:${{ env.IMAGE_TAG }}
+          test -n "$API_DIGEST" && test -n "$FRONTEND_DIGEST"
+          docker pull "${REGISTRY}/${IMAGE_NAME_API}@${API_DIGEST}"
+          docker pull "${REGISTRY}/${IMAGE_NAME_FRONTEND}@${FRONTEND_DIGEST}"
+          docker tag "${REGISTRY}/${IMAGE_NAME_API}@${API_DIGEST}" "${REGISTRY}/${IMAGE_NAME_API}:${DEPLOY_IMAGE_TAG}"
+          docker tag "${REGISTRY}/${IMAGE_NAME_FRONTEND}@${FRONTEND_DIGEST}" "${REGISTRY}/${IMAGE_NAME_FRONTEND}:${DEPLOY_IMAGE_TAG}"
 
       - name: Update deployment directory
         working-directory: /opt/angrybirdman
         run: |
           # Pull latest code to update docker-compose and config files
-          git pull origin main
+          git pull --ff-only origin main
+          if [ "$(git rev-parse HEAD)" != "${{ github.sha }}" ]; then
+            echo "Refusing deployment: the requested commit is not the current main checkout." >&2
+            exit 1
+          fi
 
       - name: Generate SSL certificate
         working-directory: /opt/angrybirdman/docker
         run: |
           # Generate self-signed SSL certificate if it doesn't exist
           ./generate-ssl-cert.sh
+
+      - name: Verify existing dependencies are healthy
+        run: |
+          for service in postgres valkey keycloak; do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "angrybirdman-test-$service")"
+            if [ "$status" != healthy ]; then
+              echo "$service is not healthy: $status" >&2
+              exit 1
+            fi
+          done
 
       - name: Run database migrations
         working-directory: /opt/angrybirdman
@@ -175,7 +211,7 @@ jobs:
           bash scripts/validate-postgres-triplet.sh test --env-file docker/.env.test
 
           # Run migrations with properly expanded DATABASE_URL
-          docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test run --rm \
+          IMAGE_TAG=${{ env.DEPLOY_IMAGE_TAG }} docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test run --rm --no-deps --pull never \
             -e DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public" \
             api npx prisma migrate deploy
 
@@ -184,29 +220,26 @@ jobs:
         run: |
           bash scripts/validate-postgres-triplet.sh test --env-file docker/.env.test
 
-          # Pull the exact images for this commit (IMAGE_TAG is set in the workflow env)
-          IMAGE_TAG=${{ env.IMAGE_TAG }} docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test pull api frontend
-
-          # Recreate containers with pinned images (--force-recreate ensures health checks are updated)
-          IMAGE_TAG=${{ env.IMAGE_TAG }} docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test up -d --force-recreate --remove-orphans
-
-      - name: Wait for services to be healthy
-        run: sleep 30
+          # Recreate only the application and proxy, leaving stateful services untouched.
+          IMAGE_TAG=${{ env.DEPLOY_IMAGE_TAG }} docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test up -d --force-recreate --no-deps --pull never --wait --wait-timeout 180 api frontend nginx
 
       - name: Verify deployment
         working-directory: /opt/angrybirdman
         run: |
           for service in postgres valkey keycloak api frontend nginx; do
-            if docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test ps --filter "name=$service" --filter "status=running" | grep -q "$service"; then
-              echo "✓ $service is running"
+            status="$(docker inspect --format '{{.State.Health.Status}}' "angrybirdman-test-$service")"
+            if [ "$status" = healthy ]; then
+              echo "✓ $service is healthy"
             else
-              echo "✗ $service failed to start"
+              echo "✗ $service is not healthy: $status"
               exit 1
             fi
           done
 
       - name: Health check
+        working-directory: /opt/angrybirdman
         run: |
+          IMAGE_TAG=${{ env.DEPLOY_IMAGE_TAG }} docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T api curl -fsS http://127.0.0.1:3001/health/ready
           response=$(curl -s -o /dev/null -w "%{http_code}" http://192.168.0.70/health || echo "000")
           if [ "$response" -eq 200 ]; then
             echo "✓ Health check passed"

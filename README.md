@@ -76,7 +76,7 @@ Three-tier web application built with modern open-source technologies:
 
 - **Frontend**: React 18+, Vite 5+, TypeScript 5+, Tailwind CSS, React Query,
   React Router
-- **Backend**: Node.js 20 LTS+, Fastify 4+, TypeScript 5+, JWT authentication
+- **Backend**: Node.js 26.15.1+, Fastify 4+, TypeScript 5+, JWT authentication
 - **Database**: PostgreSQL 15+, Prisma ORM 6+
 - **Authentication**: Keycloak 25+ (OAuth2/OpenID Connect)
 - **Cache**: Valkey (Redis fork) for session management

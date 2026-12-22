@@ -308,7 +308,7 @@ applications
 
 ## 3. API/Backend Stack
 
-### Runtime: Node.js 20 LTS+
+### Runtime: Node.js 26.15.1+
 
 **Purpose**: JavaScript runtime for server-side execution
 
@@ -1218,7 +1218,7 @@ test('POST /clans/:clanId/battles creates battle', async () => {
 
 | Technology | Minimum Version |     Recommended Version      |
 | :--------- | :-------------: | :--------------------------: |
-| Node.js    |     20.0.0      |      20.x LTS (latest)       |
+| Node.js    |     26.15.1     |         26.15.1 LTS          |
 | TypeScript |      5.0.0      |             5.3+             |
 | React      |     18.0.0      |            18.2+             |
 | Vite       |      5.0.0      |             5.0+             |

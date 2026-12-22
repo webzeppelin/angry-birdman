@@ -459,7 +459,7 @@ npm run build --workspace=frontend
 
 ```dockerfile
 # Stage 1: Build
-FROM node:24-alpine AS builder
+FROM node:26.15.1-alpine AS builder
 
 WORKDIR /app
 
@@ -490,7 +490,7 @@ RUN npm run build --workspace=common
 RUN npm run build --workspace=api
 
 # Stage 2: Production
-FROM node:24-alpine
+FROM node:26.15.1-alpine
 
 WORKDIR /app
 
@@ -548,7 +548,7 @@ type-check:
 
     - uses: actions/setup-node@v4
       with:
-        node-version: '24.x'
+        node-version: '26.15.1'
         cache: 'npm'
 
     - name: Install dependencies
@@ -766,7 +766,7 @@ build-verification:
 **Solution**:
 
 - Ensure tsx is version 4.x or later
-- Use Node.js 20+ which has better ESM support
+- Use Node.js 26.15.1+ for the project's supported runtime
 - Verify `"type": "module"` is in all package.json files
 
 ### 8.2 Issue: TypeScript can't find types

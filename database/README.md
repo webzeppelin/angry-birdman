@@ -43,7 +43,7 @@ The schema is designed to support:
 - **ORM**: Prisma 6.19.0 (upgraded from 5.22.0 - see
   [PRISMA6-UPGRADE.md](./PRISMA6-UPGRADE.md))
 - **Language**: TypeScript 5.3+
-- **Runtime**: Node.js 20 LTS+
+- **Runtime**: Node.js 26.15.1+
 - **Containerization**: Docker + Docker Compose
 
 ---
@@ -110,7 +110,7 @@ For detailed field definitions, see
 ### Prerequisites
 
 1. **Docker** and **Docker Compose** installed and running
-2. **Node.js 20+** and **npm** installed
+2. **Node.js 26.15.1+** and **npm** installed
 3. PostgreSQL container running (see `docker-compose.yml` in project root)
 
 ### Initial Setup

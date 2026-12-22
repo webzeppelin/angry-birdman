@@ -17,7 +17,7 @@ Fastify-based REST API backend for the Angry Birdman clan management system.
 
 ## Technology Stack
 
-- **Node.js 20 LTS+** - Runtime
+- **Node.js 26.15.1+** - Runtime
 - **Fastify 5** - High-performance web framework
 - **TypeScript 5** - Type safety and developer experience
 - **Prisma 7** - Modern database ORM
@@ -29,7 +29,7 @@ Fastify-based REST API backend for the Angry Birdman clan management system.
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 26.15.1+
 - Docker Desktop (for PostgreSQL, Keycloak, Valkey)
 - Git
 
