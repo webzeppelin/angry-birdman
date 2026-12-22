@@ -25,6 +25,7 @@
 ################################################################################
 
 set -e  # Exit on any error
+source "$(dirname "${BASH_SOURCE[0]}")/node-version.sh"
 
 # Colors for output
 RED='\033[0;31m'
@@ -84,14 +85,18 @@ fi
 # Function to run a check
 run_check() {
   local name="$1"
-  local command="$2"
-  local level="${3:-error}"  # error, warning, info
+  shift
+  local level=error
+  if [ "$1" = "--warning" ]; then
+    level=warning
+    shift
+  fi
   
   CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
   
   echo -n "[$CHECKS_TOTAL] $name... "
   
-  if eval "$command" > /dev/null 2>&1; then
+  if "$@" > /dev/null 2>&1; then
     echo -e "${GREEN}✓${NC}"
     CHECKS_PASSED=$((CHECKS_PASSED + 1))
     return 0
@@ -111,6 +116,31 @@ run_check() {
   fi
 }
 
+check_no_ts_ignore() {
+  ! grep -r 'ts-ignore' --include='*.ts' --include='*.tsx' api/ common/ frontend/ 2>/dev/null
+}
+
+check_no_hardcoded_secrets() {
+  ! grep -r 'password.*=' --include='*.ts' --include='*.tsx' api/ frontend/ 2>/dev/null |
+    grep -v 'PASSWORD' | grep -v '.example'
+}
+
+check_coverage() {
+  [ "$(echo "$COMMON_COV >= 80" | bc)" -eq 1 ]
+}
+
+check_readme_size() {
+  [ -f README.md ] && [ "$(wc -l < README.md)" -gt 50 ]
+}
+
+check_specifications() {
+  [ -d specs ] && [ -f specs/high-level-spec.md ]
+}
+
+check_implementation_logs() {
+  [ -d implog ] && [ "$(ls implog/*.md 2>/dev/null | wc -l)" -gt 0 ]
+}
+
 # Function to print section header
 print_section() {
   echo
@@ -123,93 +153,102 @@ print_section() {
 # Section 1: Environment Configuration
 print_section "1. Environment Configuration"
 
-run_check "Node.js version >= 20" "[ \$(node --version | cut -d'v' -f2 | cut -d'.' -f1) -ge 20 ]"
-run_check "npm version >= 10" "[ \$(npm --version | cut -d'.' -f1) -ge 10 ]"
-run_check "Dependencies installed" "[ -d node_modules ]"
-run_check "TypeScript installed" "which tsc"
-run_check "Prisma CLI available" "which prisma"
+check_npm_version() {
+  local version
+  version="$(npm --version)" && [ "${version%%.*}" -ge 11 ]
+}
+
+run_check "Node.js version >= 26.15.1" check_node_version || check_node_version
+run_check "npm version >= 11" check_npm_version
+run_check "Dependencies installed" test -d node_modules
+run_check "TypeScript installed" command -v tsc
+run_check "Prisma CLI available" command -v prisma
 
 # Section 2: Build Artifacts
 print_section "2. Build Artifacts"
 
-run_check "Common library built" "[ -d common/dist ] && [ -f common/dist/index.js ]"
-run_check "API server built" "[ -d api/dist ] && [ -f api/dist/index.js ]"
-run_check "Frontend built" "[ -d frontend/dist ] && [ -f frontend/dist/index.html ]"
-run_check "Frontend has assets" "[ -d frontend/dist/assets ]"
-run_check "TypeScript declarations exist" "[ -f common/dist/index.d.ts ]"
+run_check "Common library built" test -f common/dist/index.js
+run_check "API server built" test -f api/dist/index.js
+run_check "Frontend built" test -f frontend/dist/index.html
+run_check "Frontend has assets" test -d frontend/dist/assets
+run_check "TypeScript declarations exist" test -f common/dist/index.d.ts
 
 # Section 3: Code Quality
 print_section "3. Code Quality"
 
-run_check "ESLint passes" "npm run lint"
-run_check "Prettier format check passes" "npm run format:check"
-run_check "TypeScript type-check passes" "npm run type-check"
-run_check "No TypeScript errors" "! grep -r 'ts-ignore' --include='*.ts' --include='*.tsx' api/ common/ frontend/ 2>/dev/null"
+run_check "ESLint passes" npm run lint
+run_check "Prettier format check passes" npm run format:check
+run_check "TypeScript type-check passes" npm run type-check
+run_check "No TypeScript errors" check_no_ts_ignore
 
 # Section 4: Testing
 print_section "4. Testing"
 
-run_check "Test suite exists" "[ -f common/tests/calculations.test.ts ]"
-run_check "All tests pass" "npm run test"
+run_check "Test suite exists" test -f common/tests/calculations.test.ts
+run_check "All tests pass" npm run test
 
 # Check test coverage
 if command -v jq > /dev/null 2>&1; then
   if [ -f "common/coverage/coverage-summary.json" ]; then
     COMMON_COV=$(jq '.total.lines.pct' common/coverage/coverage-summary.json 2>/dev/null || echo "0")
-    run_check "Common coverage >= 80%" "[ \$(echo \"$COMMON_COV >= 80\" | bc) -eq 1 ]" "warning"
+    run_check "Common coverage >= 80%" --warning check_coverage
   fi
 fi
 
 # Section 5: Security
 print_section "5. Security"
 
-run_check "No high severity vulnerabilities" "npm audit --audit-level=high --omit=dev || true" "warning"
-run_check "No hardcoded secrets" "! grep -r 'password.*=' --include='*.ts' --include='*.tsx' api/ frontend/ 2>/dev/null | grep -v 'PASSWORD' | grep -v '.example'" "warning"
-run_check "Environment variables documented" "[ -f .env.example ]"
+run_check "No high severity vulnerabilities" --warning npm audit --audit-level=high --omit=dev
+run_check "No hardcoded secrets" --warning check_no_hardcoded_secrets
+run_check "Environment variables documented" test -f .env.example
 
 # Section 6: Database
 print_section "6. Database"
 
-run_check "Prisma schema exists" "[ -f database/prisma/schema.prisma ]"
-run_check "Prisma schema validates" "cd database && npx prisma validate"
-run_check "Migrations directory exists" "[ -d database/prisma/migrations ]"
-run_check "Seed script exists" "[ -f database/prisma/seed.ts ]"
+check_prisma_schema() {
+  (cd database && npx prisma validate)
+}
+
+run_check "Prisma schema exists" test -f database/prisma/schema.prisma
+run_check "Prisma schema validates" check_prisma_schema
+run_check "Migrations directory exists" test -d database/prisma/migrations
+run_check "Seed script exists" test -f database/prisma/seed.ts
 
 # Section 7: Configuration Files
 print_section "7. Configuration Files"
 
-run_check "Docker Compose config exists" "[ -f docker-compose.yml ]"
-run_check "API package.json valid" "[ -f api/package.json ] && jq empty api/package.json"
-run_check "Frontend package.json valid" "[ -f frontend/package.json ] && jq empty frontend/package.json"
-run_check "TypeScript config exists" "[ -f tsconfig.json ]"
-run_check "ESLint config exists" "[ -f .eslintrc.cjs ]"
-run_check "Prettier config exists" "[ -f .prettierrc ]"
+run_check "Docker Compose config exists" test -f docker-compose.yml
+run_check "API package.json valid" jq empty api/package.json
+run_check "Frontend package.json valid" jq empty frontend/package.json
+run_check "TypeScript config exists" test -f tsconfig.json
+run_check "ESLint config exists" test -f .eslintrc.cjs
+run_check "Prettier config exists" test -f .prettierrc
 
 # Section 8: Documentation
 print_section "8. Documentation"
 
-run_check "README exists" "[ -f README.md ] && [ \$(wc -l < README.md) -gt 50 ]"
-run_check "API README exists" "[ -f api/README.md ]"
-run_check "Frontend README exists" "[ -f frontend/README.md ]"
-run_check "Database README exists" "[ -f database/README.md ]"
-run_check "Specifications exist" "[ -d specs ] && [ -f specs/high-level-spec.md ]"
-run_check "Implementation logs exist" "[ -d implog ] && [ \$(ls implog/*.md 2>/dev/null | wc -l) -gt 0 ]" "warning"
+run_check "README exists" check_readme_size
+run_check "API README exists" test -f api/README.md
+run_check "Frontend README exists" test -f frontend/README.md
+run_check "Database README exists" test -f database/README.md
+run_check "Specifications exist" check_specifications
+run_check "Implementation logs exist" --warning check_implementation_logs
 
 # Section 9: Git Repository
 print_section "9. Git Repository"
 
-run_check "Git repository initialized" "[ -d .git ]"
-run_check ".gitignore exists" "[ -f .gitignore ]"
-run_check "No uncommitted changes" "git diff --quiet" "warning"
-run_check "Working directory clean" "git diff --cached --quiet" "warning"
-run_check "Current branch known" "git rev-parse --abbrev-ref HEAD"
+run_check "Git repository initialized" test -d .git
+run_check ".gitignore exists" test -f .gitignore
+run_check "No uncommitted changes" --warning git diff --quiet
+run_check "Working directory clean" --warning git diff --cached --quiet
+run_check "Current branch known" git rev-parse --abbrev-ref HEAD
 
 # Section 10: Infrastructure
 print_section "10. Infrastructure"
 
-run_check "Keycloak config exists" "[ -f keycloak/config/angrybirdman-realm.json ]"
-run_check "Docker init scripts exist" "[ -d database/postgres/init ]"
-run_check "GitHub Actions workflow exists" "[ -f .github/workflows/ci.yml ]" "warning"
+run_check "Keycloak config exists" test -f keycloak/config/angrybirdman-realm.json
+run_check "Docker init scripts exist" test -d database/postgres/init
+run_check "GitHub Actions workflow exists" --warning test -f .github/workflows/ci.yml
 
 # Generate report
 print_section "Readiness Report"

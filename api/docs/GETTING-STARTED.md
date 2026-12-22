@@ -4,7 +4,7 @@
 
 Before you begin, ensure you have:
 
-- **Node.js 20 LTS+** installed
+- **Node.js 26.15.1+** installed
 - **Docker Desktop** running (for Keycloak and PostgreSQL)
 - **Git** for cloning the repository
 - Basic understanding of REST APIs and HTTP

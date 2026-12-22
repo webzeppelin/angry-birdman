@@ -313,7 +313,7 @@ Comprehensive deployment readiness verification.
 **Checks Performed:**
 
 1. **Environment Configuration**
-   - Node.js version >= 20
+   - Node.js version >= 26.15.1
    - npm version >= 10
    - Dependencies installed
    - TypeScript and Prisma available
@@ -421,7 +421,7 @@ All scripts require:
 - **jq** available on `PATH` for PostgreSQL Compose validation
 - **bash** shell (Linux, macOS, WSL2 on Windows)
 - **Project root** as working directory
-- **Node.js 20+** and **npm 10+** installed
+- **Node.js 26.15.1+** and **npm 11+** installed
 
 ## Script Conventions
 

@@ -24,6 +24,7 @@
 ################################################################################
 
 set -e  # Exit on any error
+source "$(dirname "${BASH_SOURCE[0]}")/node-version.sh"
 
 # Colors for output
 RED='\033[0;31m'
@@ -127,17 +128,15 @@ fi
 print_step "Step 1: Pre-Build Validation"
 
 # Check Node.js version
-NODE_VERSION=$(node --version | cut -d'v' -f2 | cut -d'.' -f1)
-if [ "$NODE_VERSION" -lt 20 ]; then
-  print_error "Node.js 20+ is required (found: $(node --version))"
+if ! check_node_version; then
   exit 1
 fi
 print_success "Node.js version: $(node --version)"
 
 # Check npm version
 NPM_VERSION=$(npm --version | cut -d'.' -f1)
-if [ "$NPM_VERSION" -lt 10 ]; then
-  print_error "npm 10+ is required (found: $(npm --version))"
+if [ "$NPM_VERSION" -lt 11 ]; then
+  print_error "npm 11+ is required (found: $(npm --version))"
   exit 1
 fi
 print_success "npm version: $(npm --version)"
