@@ -1123,34 +1123,25 @@ Complete!)
 
 #### 7.2.3 Period Management
 
-**Status**: 🟢 Complete  
-**Progress**: 5/5 deliverables complete
+**Status**: 🔴 Removed (December 23, 2026) **Progress**: Period completion is no
+longer part of the application
 
-- [x] Period completion interface (Mark Complete buttons)
-- [x] Period status tracking (complete flag in database)
-- [x] Completion confirmation workflows (confirmation dialogs)
-- [x] Period reopening capabilities (Unmark Complete with Clan Admin/Superadmin)
-- [x] Automated completion triggers (manual only, per spec Section 7.7)
+- [x] Story 6.9 marked removed in the current specification
+- [x] Completion controls, status fields, and completion routes removed
 
-**Stories Implemented**: 1/1 complete (Story 6.9)  
-**API Endpoints**: 4/4 complete
+**Stories Implemented**: Story 6.9 removed **API Endpoints**: 2 recalculation
+endpoints remain
 
-- [x] POST /api/clans/:clanId/stats/months/:monthId/complete - Mark month
-      complete
 - [x] POST /api/clans/:clanId/stats/months/:monthId/recalculate - Recalculate
       month stats
-- [x] POST /api/clans/:clanId/stats/years/:yearId/complete - Mark year complete
-      (cascades to months)
 - [x] POST /api/clans/:clanId/stats/years/:yearId/recalculate - Recalculate year
       stats
 
 **Notes**:
 
-- Completion requires authentication (Clan Admin/Owner/Superadmin)
-- Year completion cascades to all months in that year
-- Recalculation available for both complete and in-progress periods
-- All completion actions logged to audit_logs
-- Confirmation dialogs prevent accidental completion
+- Period reports and recalculation remain available without completion status.
+- Existing audit records are retained; completion flags are discarded by the
+  forward-only migration.
 
 ### 7.3 Epic 7: Advanced Analytics and Reporting
 
@@ -1548,58 +1539,51 @@ Complete!)
 
 - ✅ **Completed Step 7.2 - Epic 6: Monthly and Yearly Statistics (Stories
   6.1-6.9)**
-  - Implemented complete backend for period statistics (10 API endpoints, ~1,794
-    lines)
+  - Implemented complete backend for period statistics (8 API endpoints)
   - **Common Library**: period-calculations.ts (167 lines)
     - calculatePeriodClanPerformance() - Aggregates clan stats from battles
     - calculatePeriodIndividualPerformance() - Aggregates player stats with 3+
       battle filter
     - Implements all spec Section 7 formulas for period summaries
-  - **API Layer - Monthly Stats** (807 lines, api/src/routes/monthly-stats.ts):
+  - **API Layer - Monthly Stats** (api/src/routes/monthly-stats.ts):
     - GET /api/clans/:clanId/stats/months - List all months with battle counts
       and summaries
     - GET /api/clans/:clanId/stats/months/:monthId - Detailed monthly clan
       summary (13 metrics)
     - GET /api/clans/:clanId/stats/months/:monthId/players - Monthly individual
       performance (3+ battles)
-    - POST /api/clans/:clanId/stats/months/:monthId/complete - Mark month
-      complete with audit logging
     - POST /api/clans/:clanId/stats/months/:monthId/recalculate - Recalculate
       month stats from battles
-  - **API Layer - Yearly Stats** (820 lines, api/src/routes/yearly-stats.ts):
+  - **API Layer - Yearly Stats** (api/src/routes/yearly-stats.ts):
     - GET /api/clans/:clanId/stats/years - List all years with battle counts and
       summaries
     - GET /api/clans/:clanId/stats/years/:yearId - Detailed yearly clan summary
       (13 metrics)
     - GET /api/clans/:clanId/stats/years/:yearId/players - Yearly individual
       performance (3+ battles)
-    - POST /api/clans/:clanId/stats/years/:yearId/complete - Mark year complete
-      (cascades to all months)
     - POST /api/clans/:clanId/stats/years/:yearId/recalculate - Recalculate year
       stats from battles
-  - **Frontend Components** (2 pages, ~994 lines):
-    - MonthlyStatsPage.tsx (492 lines) - Monthly statistics interface with:
+  - **Frontend Components** (2 pages):
+    - MonthlyStatsPage.tsx - Monthly statistics interface with:
       - Month selector with prev/next navigation (YYYY-MM format)
       - Clan summary card (13 metrics: battles, W/L/T, ratios, participation,
         reserves)
       - Sortable player performance table (7 columns: Name, Battles, Avg Score,
         Avg FP, Avg Ratio, Avg Rank, Avg Ratio Rank)
       - Only shows players with 3+ battles (per spec)
-      - Completion controls (Mark Complete / Unmark Complete + Recalculate)
       - Loading states and error handling
-    - YearlyStatsPage.tsx (502 lines) - Yearly statistics interface with:
+    - YearlyStatsPage.tsx - Yearly statistics interface with:
       - Year selector with prev/next navigation (YYYY format)
       - Clan summary card (same 13 metrics aggregated over year)
       - Sortable player performance table (same 7 columns)
       - Win rate percentage with visual formatting
-      - Year completion cascades to all months (confirmation dialog)
       - Parallel structure to monthly page for consistency
   - **Route Registration**: Added monthly/yearly stats routes with /api/clans
     prefix
-  - **Audit Logging**: New action types (MONTH_COMPLETED, YEAR_COMPLETED,
-    MONTH_RECALCULATED, YEAR_RECALCULATED)
-  - **Database Schema**: monthlyStats and yearlyStats tables with complete flag
-  - **Authorization**: Completion requires Clan Admin/Owner/Superadmin
+  - **Audit Logging**: Recalculation actions remain; existing audit records are
+    retained
+  - **Database Schema**: monthlyStats and yearlyStats tables without completion
+    flags
   - **Type Safety**: All components use proper TypeScript types with explicit
     apiClient.get<Type>() calls
   - **Bug Fixes**:
@@ -1609,10 +1593,12 @@ Complete!)
     3. Fixed ESLint errors with type assertions and void for mutations
   - **Testing**: Manual testing complete with battle data entry and stats
     viewing
-  - All 9 stories (6.1-6.9) fully implemented and tested
+  - Stories 6.1-6.8 remain implemented; Story 6.9 was removed on December 23,
+    2026
   - Frontend builds successfully with no TypeScript or ESLint errors
   - API compiles with no new errors (pre-existing test errors only)
-  - **Step 7.2 COMPLETE - Epic 6 Stories 6.1-6.9 fully implemented!**
+  - **Step 7.2 COMPLETE - Epic 6 period reporting remains; Story 6.9 was
+    removed**
   - **Phase 5 Epic 6 now COMPLETE!**
   - See `/implog/7.1 - Implementation Log.md` for Epic 5 details
 

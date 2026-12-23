@@ -77,7 +77,7 @@ proposed design for review.
 
 ## Task 0: Establish regression tests
 
-- [ ] Before changing the schema or implementation, add the API and frontend
+- [x] Before changing the schema or implementation, add the API and frontend
       tests specified in Tasks 2 and 3. Run
       `npm run test --workspace=api -- tests/routes/period-stats.test.ts`
       against a confirmed disposable test database and
@@ -92,12 +92,12 @@ proposed design for review.
 except `monthComplete` and `yearComplete`. The corresponding SQL columns are
 dropped; no other schema or data changes are intended.
 
-- [ ] Before adding the new migration, apply the current migration history to a
+- [x] Before adding the new migration, apply the current migration history to a
       **new disposable, isolated PostgreSQL database**. Insert representative
       monthly and yearly summary rows with both `true` and `false` flags and
       related battle/player and audit data. Record each summary row excluding
       its status column, plus related row counts and identifiers.
-- [ ] Remove the two fields and their now-empty status headings from
+- [x] Remove the two fields and their now-empty status headings from
       `database/prisma/schema.prisma`. Create a new timestamped migration after
       `20261130124500_add_left_action_code` containing only:
 
@@ -106,11 +106,11 @@ dropped; no other schema or data changes are intended.
   ALTER TABLE "yearly_clan_performance" DROP COLUMN "year_complete";
   ```
 
-- [ ] Remove `monthComplete` from the monthly seed data and remove the two
+- [x] Remove `monthComplete` from the monthly seed data and remove the two
       fields from the shared TypeScript types and Zod schemas. Regenerate Prisma
       with `npm run db:generate` and rebuild common with `npm run build:common`;
       do not hand-edit ignored generated files.
-- [ ] Apply the new migration to that database. Verify both columns are absent
+- [x] Apply the new migration to that database. Verify both columns are absent
       via `information_schema.columns` and that the recorded non-status rows,
       related data, and audit records are unchanged. Separately apply the full
       migration history to a second empty disposable database and verify the
@@ -125,7 +125,7 @@ their existing fields except `monthComplete` or `yearComplete`. The two
 `POST .../complete` routes no longer exist; both `POST .../recalculate` routes
 remain.
 
-- [ ] Add focused Fastify integration tests in
+- [x] Add focused Fastify integration tests in
       `api/tests/routes/period-stats.test.ts`, using the existing app and
       isolated-test-database helpers. Seed battles in two months spanning two
       years and a player with at least three battles in one period. Assert:
@@ -139,16 +139,16 @@ remain.
   - Authenticated calls to both removed completion URLs return 404;
     authenticated monthly and yearly recalculation still return 200 and recreate
     summaries.
-- [ ] Remove completion schemas and endpoints, completion-only lookups and list
+- [x] Remove completion schemas and endpoints, completion-only lookups and list
       `isComplete` fields, summary response fields, and creation values in both
       route files. Remove `getMonthIdsForYear` only if no longer used. Retain
       `authenticate` and audit imports needed by recalculation.
-- [ ] Remove only the two completion values from summary creation in
+- [x] Remove only the two completion values from summary creation in
       `api/src/services/battle.service.ts`. Extend
       `api/tests/services/battle.service.test.ts` to assert that creating,
       updating, and deleting battles still updates monthly and yearly clan
       summaries, including deletion of the last battle in a period.
-- [ ] Rerun the new API test and
+- [x] Rerun the new API test and
       `npm run test --workspace=api -- tests/services/battle.service.test.ts`;
       both must pass against the isolated migrated database. Resolve any
       regressions caused by the change.
@@ -159,35 +159,58 @@ remain.
 continue to fetch clan and player statistics and navigate by month/year; no
 completion mutation is made.
 
-- [ ] Add `frontend/tests/pages/PeriodStatsPages.test.tsx` using React Testing
+- [x] Add `frontend/tests/pages/PeriodStatsPages.test.tsx` using React Testing
       Library, a `QueryClientProvider`, router, and mocked API responses. For
       each page and both anonymous and clan-admin contexts, assert the period
       selector and summary/player statistics render, and no Mark Complete/Reopen
       button, completion badge, checkmark, or completion explanation appears.
       Change the selector and assert navigation to the selected period.
-- [ ] In both pages remove the completion-specific interfaces, mutation,
+- [x] In both pages remove the completion-specific interfaces, mutation,
       confirmation handlers, status indicators, authorization checks and unused
       imports. Retain the selector, formatting, sorting, loading/error states,
       summary cards, player table, and navigation links.
-- [ ] Rerun the frontend test command and verify it passes.
+- [x] Rerun the frontend test command and verify it passes.
 
 ## Task 4: Documentation, verification, and rollout
 
-- [ ] Remove the two completion fields from the entity tables in
+- [x] Remove the two completion fields from the entity tables in
       `specs/high-level-spec.md` and `database/README.md`. In
       `specs/epics-and-stories.md`, remove completion/in-progress list criteria
       and mark Story 6.9 removed without renumbering subsequent stories.
       Preserve historical implementation logs and migration history.
-- [ ] Search tracked current source and documentation for `monthComplete`,
+- [x] Search tracked current source and documentation for `monthComplete`,
       `yearComplete`, `month_complete`, `year_complete`, completion endpoint
       paths, and period-completion UI text. Confirm remaining matches are
       limited to historical migrations/logs, the new migration, this plan, or
       tests asserting removal.
-- [ ] Run `npm run db:generate`, `npm run build:common`, `npm run type-check`,
+- [x] Run `npm run db:generate`, `npm run build:common`, `npm run type-check`,
       and `npm run build`. Run the targeted tests above and relevant existing
       battle/period tests against the isolated database. Record exact failures
       and address any caused by this change; do not claim unrelated pre-existing
       failures are fixed.
+
+  Validation: `npm test` passed (41 frontend tests, 140 API tests, 288 common
+  tests; 4 skipped); type-check and full build passed. Restoring the local
+  pre-migration backup into a disposable database and applying the migration
+  preserved the canonical data snapshot
+  (`efcf5a0fa472b801e1e26e1368e25e6b9a6748287d8cf9fde4f0a08d8f30b0ac`) and
+  removed both completion columns. A fresh database also applied all migrations
+  and passed the schema assertion.
+
+### Local development and test-server rollout
+
+- [x] Back up the local development database and verify the backup by restoring
+      it into a new disposable database.
+- [x] Record the local development schema and a hash of all non-status summary,
+      battle, player-stat, and audit rows before migration.
+- Pre-migration canonical data snapshot SHA-256:
+  `efcf5a0fa472b801e1e26e1368e25e6b9a6748287d8cf9fde4f0a08d8f30b0ac`.
+- [x] Apply the migration to the local development database. Verify both
+      completion columns are absent and the recorded data hash is unchanged.
+- [ ] Push the deploy-ready commit and deploy the test server using the
+      migration-safe workflow: verify backups, update frontend, replace the API,
+      apply the migration, then verify period reads and schema.
+
 - [ ] Before production rollout, take the normal database backup and verify it
       is usable. Deploy the new frontend first, then replace **all** old API
       instances with the new API while the old columns still exist, verify
@@ -196,6 +219,7 @@ completion mutation is made.
       columns and fail after migration. The existing `scripts/deploy-prod.sh`
       runs migrations before replacing containers, so **do not use that sequence
       unchanged** for this release; coordinate the rollout explicitly.
+      Production deployment is outside the current request and remains pending.
 - [ ] If rollback to the old API is necessary after the migration, first restore
       both Boolean columns as `NOT NULL DEFAULT false` with a reviewed forward
       repair migration, then deploy the old API. Original flag values are

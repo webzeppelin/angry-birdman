@@ -55,10 +55,6 @@ export enum AuditAction {
   BATTLE_DELETED = 'BATTLE_DELETED',
 
   // Period statistics actions
-  MONTH_COMPLETED = 'MONTH_COMPLETED',
-  MONTH_REOPENED = 'MONTH_REOPENED',
-  YEAR_COMPLETED = 'YEAR_COMPLETED',
-  YEAR_REOPENED = 'YEAR_REOPENED',
   RECALCULATE = 'RECALCULATE',
 
   // Master Battle / System actions
