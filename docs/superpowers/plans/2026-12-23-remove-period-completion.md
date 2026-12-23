@@ -207,9 +207,19 @@ completion mutation is made.
   `efcf5a0fa472b801e1e26e1368e25e6b9a6748287d8cf9fde4f0a08d8f30b0ac`.
 - [x] Apply the migration to the local development database. Verify both
       completion columns are absent and the recorded data hash is unchanged.
-- [ ] Push the deploy-ready commit and deploy the test server using the
+- [x] Push the deploy-ready commit and deploy the test server using the
       migration-safe workflow: verify backups, update frontend, replace the API,
       apply the migration, then verify period reads and schema.
+
+  Test deployment commit `7c511bcd1a604857c674591572aecf74ea57bbe2` succeeded in
+  [workflow run 51369681862](https://github.com/webzeppelin/angry-birdman/actions/runs/51369681862).
+  Both database backups were checksum-verified and restored to disposable
+  databases; frontend and API were replaced before migration; the schema
+  assertion, monthly/yearly reads, service health checks, and HTTP health check
+  all passed. Initial run 51368426278 stopped during backup verification before
+  replacing services or migrating because container-side `psql` lacked
+  `PGPASSWORD`; the workflow was corrected and the successful run repeated the
+  full sequence.
 
 - [ ] Before production rollout, take the normal database backup and verify it
       is usable. Deploy the new frontend first, then replace **all** old API
