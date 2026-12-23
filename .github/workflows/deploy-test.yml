@@ -214,6 +214,10 @@ jobs:
           set -a
           source docker/.env.test
           set +a
+          psql_test_db() {
+            docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
+              sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; exec psql --no-password "$@"' sh "$@"
+          }
           backup_dir="/opt/angrybirdman/backups/period-completion-${GITHUB_RUN_ID}"
           app_backup="$(find "$backup_dir" -maxdepth 1 -type f -name 'angrybirdman_*.sql.gz' -printf '%T@ %p\n' | sort -nr | awk 'NR == 1 {sub(/^[^ ]+ /, ""); print}')"
           keycloak_backup="$(find "$backup_dir" -maxdepth 1 -type f -name 'keycloak_*.sql.gz' -printf '%T@ %p\n' | sort -nr | awk 'NR == 1 {sub(/^[^ ]+ /, ""); print}')"
@@ -224,8 +228,7 @@ jobs:
             status=$?
             trap - EXIT
             for database in "${restore_databases[@]}"; do
-              if ! docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-                psql --no-password -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
+              if ! psql_test_db -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
                 -c "DROP DATABASE IF EXISTS \"$database\"" >/dev/null; then
                 status=1
               fi
@@ -243,21 +246,17 @@ jobs:
             local backup="$1"
             local database="$2"
             local exists
-            exists="$(docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-              psql --no-password -U "$POSTGRES_USER" -d postgres -tAc \
+            exists="$(psql_test_db -U "$POSTGRES_USER" -d postgres -tAc \
               "SELECT 1 FROM pg_database WHERE datname = '$database'")"
             if [ "$exists" = "1" ]; then
               echo "Refusing to overwrite pre-existing backup verification database: $database" >&2
               return 1
             fi
             restore_databases+=("$database")
-            docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-              psql --no-password -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
+            psql_test_db -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
               -c "CREATE DATABASE \"$database\""
-            gzip -dc "$backup" | docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-              psql --no-password -U "$POSTGRES_USER" -d "$database" -v ON_ERROR_STOP=1
-            tables="$(docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-              psql --no-password -U "$POSTGRES_USER" -d "$database" -tAc \
+            gzip -dc "$backup" | psql_test_db -U "$POSTGRES_USER" -d "$database" -v ON_ERROR_STOP=1
+            tables="$(psql_test_db -U "$POSTGRES_USER" -d "$database" -tAc \
               "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")"
             if [ "$tables" -eq 0 ]; then
               echo "Backup restore produced no tables: $database" >&2
@@ -302,11 +301,13 @@ jobs:
           set -a
           source docker/.env.test
           set +a
-          docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-            psql --no-password -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+          psql_test_db() {
+            docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
+              sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"; exec psql --no-password "$@"' sh "$@"
+          }
+          psql_test_db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
             < scripts/tests/period-completion-migration.sql
-          clan_id="$(docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T postgres \
-            psql --no-password -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc \
+          clan_id="$(psql_test_db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc \
             'SELECT clan_id FROM clans ORDER BY clan_id LIMIT 1' | tr -d '[:space:]')"
           if [ -n "$clan_id" ]; then
             IMAGE_TAG=${{ env.DEPLOY_IMAGE_TAG }} docker compose -f docker/docker-compose.test.yml --env-file docker/.env.test exec -T api \

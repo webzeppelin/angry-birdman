@@ -78,6 +78,11 @@ if [[ "$migration_verify" != *'period-completion-migration.sql'* ]] ||
   echo 'FAIL test deployment does not verify removed columns and period reads' >&2
   exit 1
 fi
+if [[ "$backup_verify" != *'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"'* ]] ||
+   [[ "$migration_verify" != *'export PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"'* ]]; then
+  echo 'FAIL test deployment does not authenticate in-container psql checks' >&2
+  exit 1
+fi
 if [[ "$(cat "$period_migration_test")" != *'information_schema.columns'* ]] ||
    [[ "$(cat "$period_migration_test")" != *"'month_complete', 'year_complete'"* ]]; then
   echo 'FAIL period migration assertion does not check both removed columns' >&2
