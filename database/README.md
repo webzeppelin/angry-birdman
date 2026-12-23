@@ -460,7 +460,6 @@ Monthly clan performance summary (calculated/aggregated).
 | wonCount                 | Int      | Wins in month             | No       |
 | lostCount                | Int      | Losses in month           | No       |
 | tiedCount                | Int      | Ties in month             | No       |
-| monthComplete            | Boolean  | Month closed              | No       |
 | averageFp                | Float    | Avg total FP              | No       |
 | averageBaselineFp        | Float    | Avg baseline FP           | No       |
 | averageRatio             | Float    | Avg clan ratio            | No       |

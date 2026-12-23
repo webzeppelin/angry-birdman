@@ -963,8 +963,6 @@ battles, **so that** I can select a month to analyze.
 - Shows for each month: battle count, win/loss/tie record, average ratio
 - Months are sorted most recent first
 - Clicking a month navigates to detailed monthly stats
-- Shows current month separately if it's incomplete
-- Shows which months are marked complete vs. in-progress
 
 ### Story 6.2: View Monthly Clan Summary
 
@@ -1024,8 +1022,6 @@ battles, **so that** I can select a year to analyze.
 - Shows for each year: battle count, win/loss/tie record, average ratio
 - Years are sorted most recent first
 - Clicking a year navigates to detailed yearly stats
-- Shows current year separately if it's incomplete
-- Shows which years are marked complete
 
 ### Story 6.6: View Yearly Clan Summary
 
@@ -1068,18 +1064,9 @@ performers.
 - Highlights best and worst months
 - Can toggle between different metrics
 
-### Story 6.9: Mark Month/Year Complete
+### Story 6.9: Removed
 
-**As a** Clan Admin, **I want to** mark a month or year as complete, **so that**
-the system knows the period is finalized for reporting purposes.
-
-**Acceptance Criteria**:
-
-- "Mark Complete" button appears for in-progress months/years
-- Confirmation dialog prevents accidental marking
-- Completed months/years are visually indicated in lists
-- Can unmark if needed (Clan Admin/Superadmin only)
-- Completing a year automatically marks all its months complete
+Period completion is not required for monthly or yearly reporting.
 
 ---
 

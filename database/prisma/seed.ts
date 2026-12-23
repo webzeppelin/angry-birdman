@@ -544,7 +544,6 @@ async function main() {
       wonCount: 1,
       lostCount: 0,
       tiedCount: 0,
-      monthComplete: false,
       averageFp: totalFp,
       averageBaselineFp: baselineFp,
       averageRatio: ratio,

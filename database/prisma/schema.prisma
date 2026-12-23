@@ -379,9 +379,6 @@ model MonthlyClanPerformance {
   lostCount   Int @map("lost_count") @db.Integer
   tiedCount   Int @map("tied_count") @db.Integer
 
-  // Status
-  monthComplete Boolean @default(false) @map("month_complete")
-
   // Average Performance Metrics
   averageFp          Float @map("average_fp") @db.DoublePrecision
   averageBaselineFp  Float @map("average_baseline_fp") @db.DoublePrecision
@@ -454,9 +451,6 @@ model YearlyClanPerformance {
   wonCount    Int @map("won_count") @db.Integer
   lostCount   Int @map("lost_count") @db.Integer
   tiedCount   Int @map("tied_count") @db.Integer
-
-  // Status
-  yearComplete Boolean @default(false) @map("year_complete")
 
   // Average Performance Metrics
   averageFp          Float @map("average_fp") @db.DoublePrecision

@@ -291,7 +291,6 @@ export interface MonthlyClanPerformance {
   wonCount: number;
   lostCount: number;
   tiedCount: number;
-  monthComplete: boolean;
   averageFp: number;
   averageBaselineFp: number;
   averageRatio: number;
@@ -336,7 +335,6 @@ export interface YearlyClanPerformance {
   wonCount: number;
   lostCount: number;
   tiedCount: number;
-  yearComplete: boolean;
   averageFp: number;
   averageBaselineFp: number;
   averageRatio: number;

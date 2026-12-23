@@ -6,23 +6,20 @@
  * Displays:
  * - Monthly clan performance summary
  * - Individual player performance for the month
- * - Mark complete/reopen controls (admin only)
  * - Navigation to other months
  *
  * Accessible to: All users (anonymous viewing allowed)
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import { useAuth } from '@/contexts/AuthContext';
 import { apiClient, getApiErrorMessage } from '@/lib/api-client';
 
 interface MonthlyClanPerformance {
   clanId: number;
-  year: number;
-  month: number;
+  monthId: string;
   battleCount: number;
   wonCount: number;
   lostCount: number;
@@ -36,7 +33,6 @@ interface MonthlyClanPerformance {
   averageNonplayingFpRatio: number;
   averageReserveCount: number;
   averageReserveFpRatio: number;
-  isComplete: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,7 +54,6 @@ interface MonthlyIndividualPerformance {
 interface MonthOption {
   monthId: string;
   battleCount: number;
-  isComplete: boolean;
 }
 
 type SortField =
@@ -73,22 +68,12 @@ type SortOrder = 'asc' | 'desc';
 
 export default function MonthlyStatsPage() {
   const { clanId, monthId } = useParams<{ clanId: string; monthId: string }>();
-  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   const [sortBy, setSortBy] = useState<SortField>('averageRatio');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
   const clanIdNum = clanId ? parseInt(clanId, 10) : 0;
-
-  // Check if user can manage period (admin or superadmin)
-  const canManagePeriod =
-    isAuthenticated &&
-    user &&
-    (user.roles.includes('superadmin') ||
-      (user.clanId === clanIdNum &&
-        (user.roles.includes('clan-admin') || user.roles.includes('clan-owner'))));
 
   // Fetch available months
   const { data: monthsData } = useQuery<MonthOption[]>({
@@ -132,21 +117,6 @@ export default function MonthlyStatsPage() {
     enabled: !!clanIdNum && !!monthId,
   });
 
-  // Mark complete/reopen mutation
-  const completeMutation = useMutation({
-    mutationFn: async (complete: boolean) => {
-      const response = await apiClient.post<MonthlyClanPerformance>(
-        `/api/clans/${clanIdNum}/stats/months/${monthId}/complete`,
-        { complete }
-      );
-      return response.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['monthly-clan-stats', clanIdNum, monthId] });
-      void queryClient.invalidateQueries({ queryKey: ['months', clanIdNum] });
-    },
-  });
-
   // Sort player stats
   const sortedPlayerStats = playerStats
     ? [...playerStats].sort((a, b) => {
@@ -166,20 +136,6 @@ export default function MonthlyStatsPage() {
     } else {
       setSortBy(field);
       setSortOrder('desc'); // Default to desc for new field
-    }
-  };
-
-  const handleComplete = () => {
-    if (
-      window.confirm(`Are you sure you want to mark ${formatMonthDisplay(monthId)} as complete?`)
-    ) {
-      void completeMutation.mutate(true);
-    }
-  };
-
-  const handleReopen = () => {
-    if (window.confirm(`Are you sure you want to reopen ${formatMonthDisplay(monthId)}?`)) {
-      void completeMutation.mutate(false);
     }
   };
 
@@ -231,46 +187,11 @@ export default function MonthlyStatsPage() {
               {monthsData?.map((month) => (
                 <option key={month.monthId} value={month.monthId}>
                   {formatMonthDisplay(month.monthId)} ({month.battleCount} battles)
-                  {month.isComplete ? ' ✓' : ''}
                 </option>
               ))}
             </select>
-
-            {/* Complete/Reopen Button */}
-            {canManagePeriod && clanSummary && (
-              <button
-                onClick={clanSummary.isComplete ? handleReopen : handleComplete}
-                disabled={completeMutation.isPending}
-                className={`rounded-md px-6 py-2 font-semibold text-white transition-colors ${
-                  clanSummary.isComplete
-                    ? 'bg-yellow-600 hover:bg-yellow-700'
-                    : 'bg-green-600 hover:bg-green-700'
-                } disabled:bg-gray-400`}
-              >
-                {completeMutation.isPending
-                  ? 'Updating...'
-                  : clanSummary.isComplete
-                    ? 'Reopen Month'
-                    : 'Mark Complete'}
-              </button>
-            )}
           </div>
         </div>
-
-        {/* Completion Status Badge */}
-        {clanSummary && (
-          <div className="mt-3">
-            {clanSummary.isComplete ? (
-              <span className="inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-800">
-                ✓ Month Complete
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
-                ○ Month In Progress
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {isLoading ? (

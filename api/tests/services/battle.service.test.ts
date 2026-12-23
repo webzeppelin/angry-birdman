@@ -78,6 +78,50 @@ describe('BattleService with Master Battle Integration', () => {
     });
   });
 
+  it('updates both clan summaries when a battle is created, changed, and deleted', async () => {
+    const battleId = '20241205';
+    await prisma.masterBattle.create({
+      data: {
+        battleId,
+        startTimestamp: new Date('2024-12-05T05:00:00Z'),
+        endTimestamp: new Date('2024-12-06T05:00:00Z'),
+      },
+    });
+    await battleService.createBattle(testClanId, {
+      battleId,
+      opponentRovioId: 888888,
+      opponentName: 'Opponent',
+      opponentCountry: 'Test',
+      score: 10000,
+      baselineFp: 1000,
+      opponentScore: 8000,
+      opponentFp: 900,
+      playerStats: [
+        { playerId: testPlayer1Id, rank: 1, score: 10000, fp: 1000, actionCode: 'HOLD' },
+      ],
+      nonplayerStats: [],
+    });
+
+    const monthly = () =>
+      prisma.monthlyClanPerformance.findUnique({
+        where: { clanId_monthId: { clanId: testClanId, monthId: '202412' } },
+      });
+    const yearly = () =>
+      prisma.yearlyClanPerformance.findUnique({
+        where: { clanId_yearId: { clanId: testClanId, yearId: '2024' } },
+      });
+    expect(await monthly()).toMatchObject({ battleCount: 1, averageRatio: 10000 });
+    expect(await yearly()).toMatchObject({ battleCount: 1, averageRatio: 10000 });
+
+    await battleService.updateBattle(testClanId, battleId, { score: 20000 });
+    expect(await monthly()).toMatchObject({ battleCount: 1, averageRatio: 20000 });
+    expect(await yearly()).toMatchObject({ battleCount: 1, averageRatio: 20000 });
+
+    await battleService.deleteBattle(testClanId, battleId);
+    expect(await monthly()).toBeNull();
+    expect(await yearly()).toBeNull();
+  });
+
   describe('createBattle', () => {
     it('retains a departed nonplayer in battle statistics and marks them as left', async () => {
       await prisma.rosterMember.update({

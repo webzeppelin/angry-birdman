@@ -33,10 +33,6 @@ const monthIdParamSchema = z.object({
   monthId: z.string().length(6),
 });
 
-const monthCompleteSchema = z.object({
-  complete: z.boolean(),
-});
-
 const errorResponseSchema = z.object({
   error: z.string(),
   message: z.string(),
@@ -59,7 +55,6 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
             z.object({
               monthId: z.string(),
               battleCount: z.number(),
-              isComplete: z.boolean(),
             })
           ),
         },
@@ -88,36 +83,15 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
         });
 
         // Group by month
-        const monthMap = new Map<string, { battleCount: number; isComplete: boolean }>();
+        const monthMap = new Map<string, { battleCount: number }>();
 
         for (const battle of battles) {
           const monthId = getMonthIdFromBattleId(battle.battleId);
           const existing = monthMap.get(monthId) || {
             battleCount: 0,
-            isComplete: false,
           };
           existing.battleCount++;
           monthMap.set(monthId, existing);
-        }
-
-        // Get completion status from MonthlyClanPerformance
-        const completionStatuses = await fastify.prisma.monthlyClanPerformance.findMany({
-          where: {
-            clanId,
-            monthId: { in: Array.from(monthMap.keys()) },
-          },
-          select: {
-            monthId: true,
-            monthComplete: true,
-          },
-        });
-
-        // Update completion status
-        for (const status of completionStatuses) {
-          const existing = monthMap.get(status.monthId);
-          if (existing) {
-            existing.isComplete = status.monthComplete;
-          }
         }
 
         // Convert to array and sort by monthId descending
@@ -125,7 +99,6 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
           .map(([monthId, data]) => ({
             monthId,
             battleCount: data.battleCount,
-            isComplete: data.isComplete,
           }))
           .sort((a, b) => b.monthId.localeCompare(a.monthId));
 
@@ -159,7 +132,6 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
             wonCount: z.number(),
             lostCount: z.number(),
             tiedCount: z.number(),
-            monthComplete: z.boolean(),
             averageFp: z.number(),
             averageBaselineFp: z.number(),
             averageRatio: z.number(),
@@ -261,7 +233,6 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
               wonCount: performance.wonCount,
               lostCount: performance.lostCount,
               tiedCount: performance.tiedCount,
-              monthComplete: false,
               averageFp: performance.averageFp,
               averageBaselineFp: performance.averageBaselineFp,
               averageRatio: performance.averageRatio,
@@ -478,141 +449,6 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   /**
-   * POST /api/clans/:clanId/stats/months/:monthId/complete
-   * Mark month complete or reopen
-   */
-  fastify.post<{
-    Params: { clanId: string; monthId: string };
-    Body: { complete: boolean };
-  }>(
-    '/:clanId/stats/months/:monthId/complete',
-    {
-      onRequest: [authenticate],
-      schema: {
-        description: 'Mark a month as complete or reopen it',
-        tags: ['Monthly Stats'],
-        security: [{ bearerAuth: [] }],
-        params: monthIdParamSchema,
-        body: monthCompleteSchema,
-        response: {
-          200: z.object({
-            clanId: z.number(),
-            monthId: z.string(),
-            monthComplete: z.boolean(),
-          }),
-          404: errorResponseSchema,
-        },
-      },
-    },
-    async (
-      request: FastifyRequest<{
-        Params: { clanId: string; monthId: string };
-        Body: { complete: boolean };
-      }>,
-      reply: FastifyReply
-    ) => {
-      const authUser = request.authUser;
-      if (!authUser) {
-        return reply
-          .status(401)
-          .send({ error: 'Unauthorized', message: 'Authentication required' });
-      }
-
-      const clanId = parseInt(request.params.clanId, 10);
-      const { monthId } = request.params;
-
-      if (isNaN(clanId)) {
-        return reply.status(400).send({
-          error: 'Validation Error',
-          message: 'Invalid clan ID',
-        });
-      }
-
-      // Check authorization
-      const isSuperadmin = authUser.roles.includes('superadmin');
-      const isClanMember = authUser.clanId === clanId;
-
-      if (!isSuperadmin && !isClanMember) {
-        return reply.status(403).send({
-          error: 'Forbidden',
-          message: 'You do not have access to this clan',
-        });
-      }
-
-      // Validate month ID format
-      try {
-        parseMonthId(monthId);
-      } catch (_error) {
-        return reply.status(400).send({
-          error: 'Validation Error',
-          message: `Invalid month ID: ${monthId}`,
-        });
-      }
-
-      const { complete } = request.body;
-      const audit = createAuditService(fastify.prisma);
-
-      try {
-        // Check if summary exists
-        const existing = await fastify.prisma.monthlyClanPerformance.findUnique({
-          where: {
-            clanId_monthId: {
-              clanId,
-              monthId,
-            },
-          },
-        });
-
-        if (!existing) {
-          return reply.status(404).send({
-            error: 'Not Found',
-            message: 'Monthly summary not found. Generate it first by viewing the month.',
-          });
-        }
-
-        // Update completion status
-        const updated = await fastify.prisma.monthlyClanPerformance.update({
-          where: {
-            clanId_monthId: {
-              clanId,
-              monthId,
-            },
-          },
-          data: {
-            monthComplete: complete,
-          },
-        });
-
-        // Log the action
-        await audit.log({
-          actorId: authUser.userId,
-          actionType: complete ? AuditAction.BATTLE_UPDATED : AuditAction.BATTLE_UPDATED,
-          entityType: EntityType.BATTLE,
-          entityId: monthId,
-          clanId,
-          details: JSON.stringify({
-            action: complete ? 'month_completed' : 'month_reopened',
-            monthId,
-          }),
-          result: AuditResult.SUCCESS,
-        });
-
-        return reply.status(200).send({
-          clanId: updated.clanId,
-          monthId: updated.monthId,
-          monthComplete: updated.monthComplete,
-        });
-      } catch (error) {
-        console.error('Error updating month completion status:', error);
-        return reply.status(500).send({
-          error: 'Internal Server Error',
-          message: 'Failed to update month completion status',
-        });
-      }
-    }
-  );
-
-  /**
    * POST /api/clans/:clanId/stats/months/:monthId/recalculate
    * Admin recalculation utility
    */
@@ -736,7 +572,6 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
             wonCount: performance.wonCount,
             lostCount: performance.lostCount,
             tiedCount: performance.tiedCount,
-            monthComplete: false,
             averageFp: performance.averageFp,
             averageBaselineFp: performance.averageBaselineFp,
             averageRatio: performance.averageRatio,

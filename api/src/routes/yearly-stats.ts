@@ -8,7 +8,6 @@
 import {
   parseYearId,
   getYearIdFromBattleId,
-  getMonthIdsForYear,
   calculatePeriodClanPerformance,
   calculatePeriodIndividualPerformance,
 } from '@angrybirdman/common';
@@ -34,10 +33,6 @@ const yearIdParamSchema = z.object({
   yearId: z.string().length(4),
 });
 
-const yearCompleteSchema = z.object({
-  complete: z.boolean(),
-});
-
 const errorResponseSchema = z.object({
   error: z.string(),
   message: z.string(),
@@ -60,7 +55,6 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
             z.object({
               yearId: z.string(),
               battleCount: z.number(),
-              isComplete: z.boolean(),
             })
           ),
         },
@@ -89,36 +83,15 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
         });
 
         // Group by year
-        const yearMap = new Map<string, { battleCount: number; isComplete: boolean }>();
+        const yearMap = new Map<string, { battleCount: number }>();
 
         for (const battle of battles) {
           const yearId = getYearIdFromBattleId(battle.battleId);
           const existing = yearMap.get(yearId) || {
             battleCount: 0,
-            isComplete: false,
           };
           existing.battleCount++;
           yearMap.set(yearId, existing);
-        }
-
-        // Get completion status from YearlyClanPerformance
-        const completionStatuses = await fastify.prisma.yearlyClanPerformance.findMany({
-          where: {
-            clanId,
-            yearId: { in: Array.from(yearMap.keys()) },
-          },
-          select: {
-            yearId: true,
-            yearComplete: true,
-          },
-        });
-
-        // Update completion status
-        for (const status of completionStatuses) {
-          const existing = yearMap.get(status.yearId);
-          if (existing) {
-            existing.isComplete = status.yearComplete;
-          }
         }
 
         // Convert to array and sort by yearId descending
@@ -126,7 +99,6 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
           .map(([yearId, data]) => ({
             yearId,
             battleCount: data.battleCount,
-            isComplete: data.isComplete,
           }))
           .sort((a, b) => b.yearId.localeCompare(a.yearId));
 
@@ -160,7 +132,6 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
             wonCount: z.number(),
             lostCount: z.number(),
             tiedCount: z.number(),
-            yearComplete: z.boolean(),
             averageFp: z.number(),
             averageBaselineFp: z.number(),
             averageRatio: z.number(),
@@ -261,7 +232,6 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
               wonCount: performance.wonCount,
               lostCount: performance.lostCount,
               tiedCount: performance.tiedCount,
-              yearComplete: false,
               averageFp: performance.averageFp,
               averageBaselineFp: performance.averageBaselineFp,
               averageRatio: performance.averageRatio,
@@ -475,156 +445,6 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   /**
-   * POST /api/clans/:clanId/stats/years/:yearId/complete
-   * Mark year complete (also marks all months in that year complete)
-   */
-  fastify.post<{
-    Params: { clanId: string; yearId: string };
-    Body: { complete: boolean };
-  }>(
-    '/:clanId/stats/years/:yearId/complete',
-    {
-      onRequest: [authenticate],
-      schema: {
-        description: 'Mark a year as complete or reopen it (also affects all months)',
-        tags: ['Yearly Stats'],
-        security: [{ bearerAuth: [] }],
-        params: yearIdParamSchema,
-        body: yearCompleteSchema,
-        response: {
-          200: z.object({
-            clanId: z.number(),
-            yearId: z.string(),
-            yearComplete: z.boolean(),
-            monthsUpdated: z.number(),
-          }),
-          404: errorResponseSchema,
-        },
-      },
-    },
-    async (
-      request: FastifyRequest<{
-        Params: { clanId: string; yearId: string };
-        Body: { complete: boolean };
-      }>,
-      reply: FastifyReply
-    ) => {
-      const authUser = request.authUser;
-      if (!authUser) {
-        return reply
-          .status(401)
-          .send({ error: 'Unauthorized', message: 'Authentication required' });
-      }
-
-      const clanId = parseInt(request.params.clanId, 10);
-      const { yearId } = request.params;
-
-      if (isNaN(clanId)) {
-        return reply.status(400).send({
-          error: 'Validation Error',
-          message: 'Invalid clan ID',
-        });
-      }
-
-      // Check authorization
-      const isSuperadmin = authUser.roles.includes('superadmin');
-      const isClanMember = authUser.clanId === clanId;
-
-      if (!isSuperadmin && !isClanMember) {
-        return reply.status(403).send({
-          error: 'Forbidden',
-          message: 'You do not have access to this clan',
-        });
-      }
-
-      // Validate year ID format
-      try {
-        parseYearId(yearId);
-      } catch (_error) {
-        return reply.status(400).send({
-          error: 'Validation Error',
-          message: `Invalid year ID: ${yearId}`,
-        });
-      }
-
-      const { complete } = request.body;
-      const audit = createAuditService(fastify.prisma);
-
-      try {
-        // Check if summary exists
-        const existing = await fastify.prisma.yearlyClanPerformance.findUnique({
-          where: {
-            clanId_yearId: {
-              clanId,
-              yearId,
-            },
-          },
-        });
-
-        if (!existing) {
-          return reply.status(404).send({
-            error: 'Not Found',
-            message: 'Yearly summary not found. Generate it first by viewing the year.',
-          });
-        }
-
-        // Update year completion status
-        const updated = await fastify.prisma.yearlyClanPerformance.update({
-          where: {
-            clanId_yearId: {
-              clanId,
-              yearId,
-            },
-          },
-          data: {
-            yearComplete: complete,
-          },
-        });
-
-        // Also update all months in this year
-        const monthIds = getMonthIdsForYear(yearId);
-        const monthUpdateResult = await fastify.prisma.monthlyClanPerformance.updateMany({
-          where: {
-            clanId,
-            monthId: { in: monthIds },
-          },
-          data: {
-            monthComplete: complete,
-          },
-        });
-
-        // Log the action
-        await audit.log({
-          actorId: authUser.userId,
-          actionType: complete ? AuditAction.BATTLE_UPDATED : AuditAction.BATTLE_UPDATED,
-          entityType: EntityType.BATTLE,
-          entityId: yearId,
-          clanId,
-          details: JSON.stringify({
-            action: complete ? 'year_completed' : 'year_reopened',
-            yearId,
-            monthsUpdated: monthUpdateResult.count,
-          }),
-          result: AuditResult.SUCCESS,
-        });
-
-        return reply.status(200).send({
-          clanId: updated.clanId,
-          yearId: updated.yearId,
-          yearComplete: updated.yearComplete,
-          monthsUpdated: monthUpdateResult.count,
-        });
-      } catch (error) {
-        console.error('Error updating year completion status:', error);
-        return reply.status(500).send({
-          error: 'Internal Server Error',
-          message: 'Failed to update year completion status',
-        });
-      }
-    }
-  );
-
-  /**
    * POST /api/clans/:clanId/stats/years/:yearId/recalculate
    * Admin recalculation utility
    */
@@ -747,7 +567,6 @@ const yearlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
             wonCount: performance.wonCount,
             lostCount: performance.lostCount,
             tiedCount: performance.tiedCount,
-            yearComplete: false,
             averageFp: performance.averageFp,
             averageBaselineFp: performance.averageBaselineFp,
             averageRatio: performance.averageRatio,
