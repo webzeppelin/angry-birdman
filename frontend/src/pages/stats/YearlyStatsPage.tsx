@@ -77,6 +77,8 @@ export default function YearlyStatsPage() {
   // Fetch available years
   const { data: yearsData } = useQuery<YearOption[]>({
     queryKey: ['years', clanIdNum],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const response = await apiClient.get<YearOption[]>(`/api/clans/${clanIdNum}/stats/years`);
       return response.data;
@@ -91,6 +93,8 @@ export default function YearlyStatsPage() {
     error: clanError,
   } = useQuery<YearlyClanPerformance>({
     queryKey: ['yearly-clan-stats', clanIdNum, yearId],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const response = await apiClient.get<YearlyClanPerformance>(
         `/api/clans/${clanIdNum}/stats/years/${yearId}`
@@ -107,6 +111,8 @@ export default function YearlyStatsPage() {
     error: playersError,
   } = useQuery<YearlyIndividualPerformance[]>({
     queryKey: ['yearly-player-stats', clanIdNum, yearId],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const response = await apiClient.get<YearlyIndividualPerformance[]>(
         `/api/clans/${clanIdNum}/stats/years/${yearId}/players`

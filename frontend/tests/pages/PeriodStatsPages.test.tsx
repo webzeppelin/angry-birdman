@@ -54,6 +54,40 @@ describe.each([
   { kind: 'months', initial: '202412', next: '202501', title: 'Monthly Statistics' },
   { kind: 'years', initial: '2024', next: '2025', title: 'Yearly Statistics' },
 ])('$title', ({ kind, initial, next, title }) => {
+  it('refetches the report when revisiting it within the default cache lifetime', async () => {
+    let playerName = 'Original player';
+    server.use(
+      http.get(`http://localhost:3001/api/clans/1/stats/${kind}`, () =>
+        HttpResponse.json([{ [kind === 'months' ? 'monthId' : 'yearId']: initial, battleCount: 3 }])
+      ),
+      http.get(`http://localhost:3001/api/clans/1/stats/${kind}/:id/players`, () =>
+        HttpResponse.json([{ ...player, playerName }])
+      ),
+      http.get(`http://localhost:3001/api/clans/1/stats/${kind}/:id`, () =>
+        HttpResponse.json({ ...summary, [kind === 'months' ? 'monthId' : 'yearId']: initial })
+      )
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 300000, refetchOnWindowFocus: false } },
+    });
+    const page = (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/clans/1/stats/${kind}/${initial}`]}>
+          <Routes>
+            <Route path="/clans/:clanId/stats/months/:monthId" element={<MonthlyStatsPage />} />
+            <Route path="/clans/:clanId/stats/years/:yearId" element={<YearlyStatsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const first = render(page);
+    expect(await screen.findByText('Original player')).toBeInTheDocument();
+    first.unmount();
+    playerName = 'Updated player';
+    render(page);
+    expect(await screen.findByText('Updated player')).toBeInTheDocument();
+  });
+
   it.each([false, true])(
     'shows statistics and navigates without completion UI (admin: %s)',
     async (admin) => {

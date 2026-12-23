@@ -232,6 +232,15 @@ Features:
 - Trend analysis and reports
 - Performance comparisons
 
+Monthly and yearly report reads calculate clan and player results from current
+battle data rather than persisted summaries. Player reports include only players
+with at least three battles in the period. Their `createdAt` and `updatedAt`
+values are the earliest creation and latest update timestamps of the
+contributing player-stat records; clan reports use the corresponding battle
+timestamps. Existing stored summaries are not used by report reads, so stale
+records do not need a migration. The administrative recalculation endpoints
+remain available.
+
 #### Master Battle Schedule
 
 - Global battle schedule management

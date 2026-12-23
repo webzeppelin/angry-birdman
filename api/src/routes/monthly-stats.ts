@@ -20,6 +20,7 @@ import {
   EntityType,
   AuditResult,
 } from '../services/audit.service.js';
+import { getPeriodClanReport, getPeriodPlayerReport } from '../services/period-report.service.js';
 
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 
@@ -173,84 +174,14 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
-        // Check if summary exists
-        let summary = await fastify.prisma.monthlyClanPerformance.findUnique({
-          where: {
-            clanId_monthId: {
-              clanId,
-              monthId,
-            },
-          },
-        });
-
-        // If not exists, calculate from battles
+        const summary = await getPeriodClanReport(fastify.prisma, clanId, monthId);
         if (!summary) {
-          // Get all battles for this month
-          const monthDate = parseMonthId(monthId);
-          const year = monthDate.getFullYear();
-          const month = monthDate.getMonth();
-          const nextMonth = new Date(year, month + 1, 1);
-
-          const battles = await fastify.prisma.clanBattle.findMany({
-            where: {
-              clanId,
-              startDate: {
-                gte: monthDate,
-                lt: nextMonth,
-              },
-            },
-          });
-
-          if (battles.length === 0) {
-            return reply.status(404).send({
-              error: 'Not Found',
-              message: 'No battles found for this month',
-            });
-          }
-
-          // Calculate performance
-          const performance = calculatePeriodClanPerformance(
-            battles.map((b) => ({
-              result: b.result,
-              fp: b.fp,
-              baselineFp: b.baselineFp,
-              ratio: b.ratio,
-              marginRatio: b.marginRatio,
-              fpMargin: b.fpMargin,
-              nonplayingCount: b.nonplayingCount,
-              nonplayingFpRatio: b.nonplayingFpRatio,
-              reserveCount: b.reserveCount,
-              reserveFpRatio: b.reserveFpRatio,
-            }))
-          );
-
-          // Save to database
-          summary = await fastify.prisma.monthlyClanPerformance.create({
-            data: {
-              clanId,
-              monthId,
-              battleCount: performance.battleCount,
-              wonCount: performance.wonCount,
-              lostCount: performance.lostCount,
-              tiedCount: performance.tiedCount,
-              averageFp: performance.averageFp,
-              averageBaselineFp: performance.averageBaselineFp,
-              averageRatio: performance.averageRatio,
-              averageMarginRatio: performance.averageMarginRatio,
-              averageFpMargin: performance.averageFpMargin,
-              averageNonplayingCount: performance.averageNonplayingCount,
-              averageNonplayingFpRatio: performance.averageNonplayingFpRatio,
-              averageReserveCount: performance.averageReserveCount,
-              averageReserveFpRatio: performance.averageReserveFpRatio,
-            },
+          return reply.status(404).send({
+            error: 'Not Found',
+            message: 'No battles found for this month',
           });
         }
-
-        return reply.status(200).send({
-          ...summary,
-          createdAt: summary.createdAt.toISOString(),
-          updatedAt: summary.updatedAt.toISOString(),
-        });
+        return reply.status(200).send({ clanId, monthId, ...summary });
       } catch (error) {
         console.error('Error fetching monthly clan summary:', error);
         return reply.status(500).send({
@@ -319,123 +250,21 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
-        // Check if summaries exist
-        let summaries = await fastify.prisma.monthlyIndividualPerformance.findMany({
-          where: {
-            clanId,
-            monthId,
-          },
-          include: {
-            player: {
-              select: {
-                playerName: true,
-              },
-            },
-          },
-          orderBy: {
-            averageRatio: 'desc',
-          },
-        });
-
-        // If not exists, calculate from player stats
-        if (summaries.length === 0) {
-          // Get all battles for this month
-          const monthDate = parseMonthId(monthId);
-          const year = monthDate.getFullYear();
-          const month = monthDate.getMonth();
-          const nextMonth = new Date(year, month + 1, 1);
-
-          const playerStats = await fastify.prisma.clanBattlePlayerStats.findMany({
-            where: {
-              clanId,
-              battle: {
-                startDate: {
-                  gte: monthDate,
-                  lt: nextMonth,
-                },
-              },
-            },
-            select: {
-              playerId: true,
-              score: true,
-              fp: true,
-              ratio: true,
-              rank: true,
-              ratioRank: true,
-            },
-          });
-
-          if (playerStats.length === 0) {
-            return reply.status(404).send({
-              error: 'Not Found',
-              message: 'No player stats found for this month',
-            });
-          }
-
-          // Calculate individual performance
-          const performances = calculatePeriodIndividualPerformance(
-            playerStats.map((s) => ({
-              playerId: s.playerId,
-              score: s.score,
-              fp: s.fp,
-              ratio: s.ratio,
-              rank: s.rank,
-              ratioRank: s.ratioRank,
-            }))
-          );
-
-          // Save to database
-          if (performances.length > 0) {
-            await fastify.prisma.monthlyIndividualPerformance.createMany({
-              data: performances.map((p) => ({
-                clanId,
-                monthId,
-                playerId: p.playerId,
-                battlesPlayed: p.battlesPlayed,
-                averageScore: p.averageScore,
-                averageFp: p.averageFp,
-                averageRatio: p.averageRatio,
-                averageRank: p.averageRank,
-                averageRatioRank: p.averageRatioRank,
-              })),
-            });
-
-            // Fetch the newly created records
-            summaries = await fastify.prisma.monthlyIndividualPerformance.findMany({
-              where: {
-                clanId,
-                monthId,
-              },
-              include: {
-                player: {
-                  select: {
-                    playerName: true,
-                  },
-                },
-              },
-              orderBy: {
-                averageRatio: 'desc',
-              },
-            });
-          }
-        }
-
         const monthDate = parseMonthId(monthId);
+        const year = monthDate.getFullYear();
+        const summaries = await getPeriodPlayerReport(fastify.prisma, clanId, monthId);
+        if (!summaries) {
+          return reply.status(404).send({
+            error: 'Not Found',
+            message: 'No player stats found for this month',
+          });
+        }
         return reply.status(200).send(
-          summaries.map((s) => ({
-            clanId: s.clanId,
-            year: monthDate.getFullYear(),
+          summaries.map((summary) => ({
+            clanId,
+            year,
             month: monthDate.getMonth() + 1,
-            playerId: s.playerId,
-            playerName: s.player.playerName,
-            battleCount: s.battlesPlayed,
-            averageScore: s.averageScore,
-            averageFp: s.averageFp,
-            averageRatio: s.averageRatio,
-            averageRank: s.averageRank,
-            averageRatioRank: s.averageRatioRank,
-            createdAt: s.createdAt.toISOString(),
-            updatedAt: s.updatedAt.toISOString(),
+            ...summary,
           }))
         );
       } catch (error) {
@@ -525,18 +354,10 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
         });
 
         // Get all battles for this month
-        const monthDate = parseMonthId(monthId);
-        const year = monthDate.getFullYear();
-        const month = monthDate.getMonth();
-        const nextMonth = new Date(year, month + 1, 1);
-
         const battles = await fastify.prisma.clanBattle.findMany({
           where: {
             clanId,
-            startDate: {
-              gte: monthDate,
-              lt: nextMonth,
-            },
+            battleId: { startsWith: monthId },
           },
         });
 
@@ -588,12 +409,7 @@ const monthlyStatsRoutes: FastifyPluginAsync = async (fastify) => {
         const playerStats = await fastify.prisma.clanBattlePlayerStats.findMany({
           where: {
             clanId,
-            battle: {
-              startDate: {
-                gte: monthDate,
-                lt: nextMonth,
-              },
-            },
+            battleId: { startsWith: monthId },
           },
           select: {
             playerId: true,

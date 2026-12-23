@@ -78,6 +78,8 @@ export default function MonthlyStatsPage() {
   // Fetch available months
   const { data: monthsData } = useQuery<MonthOption[]>({
     queryKey: ['months', clanIdNum],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const response = await apiClient.get<MonthOption[]>(`/api/clans/${clanIdNum}/stats/months`);
       return response.data;
@@ -92,6 +94,8 @@ export default function MonthlyStatsPage() {
     error: clanError,
   } = useQuery<MonthlyClanPerformance>({
     queryKey: ['monthly-clan-stats', clanIdNum, monthId],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const response = await apiClient.get<MonthlyClanPerformance>(
         `/api/clans/${clanIdNum}/stats/months/${monthId}`
@@ -108,6 +112,8 @@ export default function MonthlyStatsPage() {
     error: playersError,
   } = useQuery<MonthlyIndividualPerformance[]>({
     queryKey: ['monthly-player-stats', clanIdNum, monthId],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const response = await apiClient.get<MonthlyIndividualPerformance[]>(
         `/api/clans/${clanIdNum}/stats/months/${monthId}/players`

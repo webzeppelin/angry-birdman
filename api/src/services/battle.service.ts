@@ -25,7 +25,6 @@ import {
   type BattleQuery,
   type BattleDetailResponse,
 } from '@angrybirdman/common';
-import { generateMonthId, generateYearId } from '@angrybirdman/common';
 import { type Prisma, type PrismaClient } from '@angrybirdman/database';
 
 export class BattleService {
@@ -165,8 +164,8 @@ export class BattleService {
     });
 
     // Update monthly and yearly summaries (outside transaction for performance)
-    await this.updateMonthlySummary(clanId, startDate);
-    await this.updateYearlySummary(clanId, startDate);
+    await this.updateMonthlySummary(clanId, battleId.slice(0, 6));
+    await this.updateYearlySummary(clanId, battleId.slice(0, 4));
 
     // Fetch and return complete battle data
     return this.getBattleById(clanId, battleId);
@@ -486,8 +485,8 @@ export class BattleService {
     });
 
     // Update monthly and yearly summaries
-    await this.updateMonthlySummary(clanId, battle.startDate);
-    await this.updateYearlySummary(clanId, battle.startDate);
+    await this.updateMonthlySummary(clanId, battleId.slice(0, 6));
+    await this.updateYearlySummary(clanId, battleId.slice(0, 4));
   }
 
   /**
@@ -532,9 +531,7 @@ export class BattleService {
   /**
    * Update or create monthly clan performance summary
    */
-  private async updateMonthlySummary(clanId: number, date: Date): Promise<void> {
-    const monthId = generateMonthId(date);
-
+  private async updateMonthlySummary(clanId: number, monthId: string): Promise<void> {
     // Get all battles for this month
     const battles = await this.prisma.clanBattle.findMany({
       where: {
@@ -610,16 +607,12 @@ export class BattleService {
         averageReserveFpRatio,
       },
     });
-
-    // TODO: Update monthly individual performance stats (players with >= 3 battles)
   }
 
   /**
    * Update or create yearly clan performance summary
    */
-  private async updateYearlySummary(clanId: number, date: Date): Promise<void> {
-    const yearId = generateYearId(date);
-
+  private async updateYearlySummary(clanId: number, yearId: string): Promise<void> {
     // Get all battles for this year
     const battles = await this.prisma.clanBattle.findMany({
       where: {
@@ -695,7 +688,5 @@ export class BattleService {
         averageReserveFpRatio,
       },
     });
-
-    // TODO: Update yearly individual performance stats (players with >= 3 battles)
   }
 }
