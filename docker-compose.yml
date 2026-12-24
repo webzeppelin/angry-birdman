@@ -1,7 +1,7 @@
 services:
   # PostgreSQL - Primary database for application data and Keycloak
   postgres:
-    image: ${POSTGRES_IMAGE:-postgres:18.7-alpine3.25@sha256:28d7b78a525431923d3d0131e6c35b0daea76c6f05d764fecfadc72f6203e607}
+    image: ${POSTGRES_IMAGE:-postgres:19.0-alpine3.25@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8}
     container_name: angrybirdman-postgres
     restart: unless-stopped
     environment:
